@@ -1,6 +1,6 @@
 // Easter egg: "caça ao símbolo".
 // - A cada rodada (são duas por dia: troca à meia-noite e ao meio-dia de Brasília) um símbolo de cinema, que o app
-//   avisa qual é, fica escondido num lugar diferente do app.
+//   só descreve em enigma, fica escondido num lugar diferente do app.
 // - Quem acha primeiro ganha a rodada; o placar do mês fica guardado na conta.
 // - Achar abre um pop-up com o Dafoe e o Cage da rodada (uma cena grande de cada) e o caminho para o frame.
 // - Símbolo e esconderijo dependem só da rodada, então são os mesmos nos dois celulares.
@@ -37,6 +37,17 @@ const CENAS = {
     ['/5BSvHKPhpsBFMJbq9dg2Dwoc9O8.jpg', 'Shadow of the Vampire'],  // vampiro sorrindo de lado
   ],
 };
+// o que se diz do símbolo antes de ele ser achado, na mesma ordem de SIMBOLOS (o nome e o desenho só aparecem depois)
+const ENIGMAS = [
+  'Bate uma vez, e todo mundo finge ser outra pessoa.',
+  'Nasce no calor, aos estouros, e raramente chega ao fim do filme.',
+  'Só vale inteiro até a porta.',
+  'Dá voltas e mais voltas para contar uma história em linha reta.',
+  'Com ele, o que está longe tenta tocar em você.',
+  'Não tem voz, mas todos obedecem quando ele fala.',
+  'Vê tudo e nunca aparece na cena.',
+  'Muitos ensaiam o discurso. Um só o carrega para casa.',
+];
 // os símbolos: [nome com artigo, desenho]. Traço simples, no mesmo estilo dos ícones do app.
 const SIMBOLOS = [
   ['a claquete', '<path d="M3.5 10.5h17v9h-17z"/><path d="M3.5 10.5L3 7.5l16.5-3 .5 3z"/><path d="M7 6.8l1.5 2.8M11.5 6l1.5 2.8M16 5.1l1.5 2.8"/>'],
@@ -50,15 +61,16 @@ const SIMBOLOS = [
 ];
 const desenho = ([, d]) => `<svg viewBox="0 0 24 24" aria-hidden="true">${d}</svg>`;
 
-// onde o símbolo pode se esconder
+// onde o símbolo pode se esconder, sempre em enigma (pedido do João): a dica insinua o lugar, nunca o diz.
+// Duas por lugar, para a mesma frase não virar resposta decorada.
 const LUGARES = {
-  logo: 'ao lado do título, no topo',
-  inicio: 'no fim da aba Início',
-  buscar: 'na aba Buscar, perto dos botões',
-  lista: 'no título da aba Quero ver',
-  diario: 'no fim da aba Diário',
-  perfil: 'aqui no Perfil, ao lado do seu nome',
-  ficha: 'no rodapé da ficha de qualquer filme, série ou pessoa',
+  logo: ['Todo filme começa por ele, e quase ninguém o lê de novo.', 'Está onde o olho passa primeiro e nunca para.'],
+  inicio: ['Quem chega e já vai embora não me vê. Eu espero depois dos créditos.', 'No princípio de tudo, procure o fim.'],
+  buscar: ['Você vem aqui atrás de tudo, menos de mim.', 'Quem pergunta demais passa por cima da resposta.'],
+  lista: ['Moro ao lado de promessas que ainda não foram cumpridas.', 'Aqui o futuro faz fila, e eu fico na porta.'],
+  diario: ['Desça pela memória até ela acabar.', 'Tudo aqui já aconteceu. Eu fico depois da última lembrança.'],
+  perfil: ['O detetive procurou em toda parte, menos no espelho.', 'Ando colado em alguém que você conhece muito bem.'],
+  ficha: ['Escolha uma história, qualquer uma, e vá até onde ela não tem mais nada a dizer.', 'Não moro em casa nenhuma: apareço no chão da casa dos outros.'],
 };
 const NOMES = Object.keys(LUGARES);
 
@@ -69,11 +81,11 @@ const semRepetir = (n, total, sal = 0) => { const a = sorteio(n, total, sal); re
 
 /** Os nomes dizem "de hoje", mas valem para a rodada atual (ver `rodada` em ui.js). */
 export const esconderijoDeHoje = () => NOMES[semRepetir(numeroDaRodada(), NOMES.length)];
-export const dicaDeHoje = () => LUGARES[esconderijoDeHoje()];
+export const dicaDeHoje = () => { const d = LUGARES[esconderijoDeHoje()]; return d[sorteio(numeroDaRodada(), d.length, 13)]; };
 export { proximaTroca, jogoDoDia, NOME_DO_JOGO };
 const simboloDa = (n) => SIMBOLOS[semRepetir(n, SIMBOLOS.length, 7)];
 /** O símbolo escondido agora (ou daqui a `mais` rodadas): { nome, svg }. */
-export const simboloDeHoje = (mais = 0) => { const s = simboloDa(numeroDaRodada() + mais); return { nome: s[0], svg: desenho(s) }; };
+export const simboloDeHoje = (mais = 0) => { const s = simboloDa(numeroDaRodada() + mais); return { nome: s[0], svg: desenho(s), enigma: ENIGMAS[SIMBOLOS.indexOf(s)] }; };
 
 /* ---------- quem achou (corrida do dia e placar do mês) ---------- */
 let achados = [];      // linhas do mês: { dia, user_id, achado_em }
@@ -146,7 +158,7 @@ export function htmlPlacar(p, rotulo) {
 export function simboloEscondido(lugar) {
   if (lugar !== esconderijoDeHoje()) return '';
   const s = simboloDeHoje();
-  return `<button class="ovo-s${acheiHoje() ? ' achado' : ''}" data-ovo="${rodada()}" aria-label="Símbolo escondido da vez: ${esc(s.nome)}">${s.svg}</button>`;
+  return `<button class="ovo-s${acheiHoje() ? ' achado' : ''}" data-ovo="${rodada()}" aria-label="Um símbolo">${s.svg}</button>`;
 }
 function marcarAchado() {
   if (acheiHoje()) document.querySelectorAll('[data-ovo]').forEach((b) => b.classList.add('achado'));
@@ -200,7 +212,7 @@ export async function abrirOvo() {
       }).join('')}</div>
       ${placar ? htmlPlacar(placar, 'Quem achou primeiro, placar') : ''}
       ${eu && o ? `<a class="btn on-star" href="#/${jogoDoDia()}/hoje">Jogar o jogo de hoje: ${NOME_DO_JOGO[jogoDoDia()]}</a>` : ''}
-      <p class="ovo-a">Tudo troca ${proximaTroca()}: o próximo símbolo é <span class="ovo-m">${amanha.svg}</span> <b>${esc(amanha.nome)}</b>.</p>
+      <p class="ovo-a">Tudo troca ${proximaTroca()}. Sobre o próximo, só isto: <b>${esc(amanha.enigma)}</b></p>
       <button class="btn small" data-fechar style="align-self:center">Fechar</button></div>`;
   };
   let anotando = true;

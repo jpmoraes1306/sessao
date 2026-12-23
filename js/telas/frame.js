@@ -176,13 +176,21 @@ export async function abrir(el, _id, ctx) {
   if (!ctx.vivo()) return;
 
   const resultado = (j, quem) => (!j ? `${quem} ainda não jogou` : j.acertou ? `${quem} acertou na ${j.tentativas}ª tentativa` : `${quem} errou as três`);
-  /** ntes = ampliação que estava na tela, para a imagem abrir com movimento em vez de trocar de uma vez. */
+  // dicas em enigma: no 1º erro, só a época; no 2º, as iniciais de quem fez (ou o ano, se não se sabe quem fez)
+  const enigma = (n) => {
+    const ano = Number(certo.ano);
+    const epoca = !ano ? 'O tempo apagou a data desta história.' : ano >= 2020 ? 'Ainda está fresco na memória do mundo.' : ano >= 2010 ? 'O streaming já rondava as salas quando isto apareceu.' : ano >= 2000 ? 'O século ainda era novo, e o DVD reinava.' : ano >= 1990 ? 'Alguém rebobinou esta fita antes de devolver.' : ano >= 1970 ? 'Do tempo em que o telefone tinha fio.' : 'Quem viu na estreia já contou aos netos.';
+    if (n < 2) return epoca;
+    const iniciais = diretor.split(/\s+/).filter(Boolean).map((x) => `${x[0].toUpperCase()}.`).join(' ');
+    return iniciais ? `${epoca} Quem fez assina ${iniciais}` : ano ? `${epoca} Some os algarismos do ano: dá ${[...String(ano)].reduce((s, x) => s + Number(x), 0)}.` : epoca;
+  };
+  /** antes = ampliação que estava na tela, para a imagem abrir com movimento em vez de trocar de uma vez. */
   function desenhar(antes) {
     const fim = Boolean(minha);
     const n = erradas.length;
     const serie = tipoCerto === 'serie';
     const dica = fim ? `<a href="#/${tipoCerto}/${Number(certo.id)}">${esc(certo.titulo)}</a>${certo.ano ? ` (${Number(certo.ano)})` : ''}${diretor ? `, de ${esc(diretor)}` : ''}.`
-      : n === 0 ? '' : `Dica: é ${serie ? 'uma série' : 'um filme'} de ${Number(certo.ano) || 'ano desconhecido'}${n === 2 && diretor ? `, ${serie ? 'criação' : 'direção'} de ${esc(diretor)}` : ''}.`;
+      : n === 0 ? '' : esc(enigma(n));
     const dele = jogadas.find((j) => j.user_id === o.id);
     const pontos = (id) => mes.filter((j) => j.user_id === id && j.acertou).length;
     const [eu, ele] = [pontos(u.id), pontos(o.id)];

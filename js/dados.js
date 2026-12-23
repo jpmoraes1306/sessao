@@ -99,7 +99,7 @@ async function reenviar() {
           ver(await b.from('cache_titulos').upsert({ tipo, tmdb_id: Number(id), resumo: resumoDe(reg) }, { onConflict: 'tipo,tmdb_id', ignoreDuplicates: true }));
           ver(await b.from('avaliacoes').upsert({ ...base, visto: !!reg.visto, nota: reg.nota ?? null, curtido: !!reg.curtido, seguindo: !!reg.seguindo, review: reg.review || null, spoiler: !!reg.spoiler, review_em: reg.reviewEm || null, atualizado_em: reg.em || new Date().toISOString() }));
           const entraNoDiario = reg.vistoEm && (tipo === 'filme' ? reg.visto : reg.nota != null);
-          if (entraNoDiario) ver(await b.from('diario').upsert({ ...base, data: reg.vistoEm, nota: reg.nota ?? null, origem: 'app' }, { onConflict: 'user_id,tipo,tmdb_id,data', ignoreDuplicates: true }));
+          ver(await notaNoDiario(b, base, entraNoDiario ? reg.vistoEm : null, reg.nota ?? null, entraNoDiario));
         } else ver(await b.from('avaliacoes').delete().match(base));
         if (reg?.quero) ver(await b.from('quero_ver').upsert({ ...base, juntos: false, adicionado_em: reg.queroEm || new Date().toISOString() }));
         else ver(await b.from('quero_ver').delete().match({ ...base, juntos: false }));
@@ -124,6 +124,19 @@ const resumoDe = (m) => ({
 export const titulo = (tipo, id) => { conferirDono(); return d.titulos[chaveDe(tipo, id)] || {}; };
 export const todos = () => { conferirDono(); return Object.values(d.titulos); };
 
+/** Põe a nota no diário. Título que já tem sessão a partir de `data` (ou qualquer sessão, se não for a `primeira` vez)
+    só tem a nota da última trocada; linha nova, no dia `data`, só quando não há nenhuma. Sem `data`, nunca cria. */
+async function notaNoDiario(b, chave, data, nota, primeira) {
+  let busca = b.from('diario').select('id').match(chave);
+  if (primeira && chave.tipo === 'filme') busca = busca.gte('data', data);
+  const ultima = await busca.order('data', { ascending: false }).order('id', { ascending: false }).limit(1);
+  if (ultima.error) return ultima;
+  if (ultima.data.length) return b.from('diario').update({ nota }).eq('id', ultima.data[0].id);
+  return data ? b.from('diario').insert({ ...chave, data, nota, revisto: false, origem: 'app' }) : ultima;
+}
+const filaDiario = {}; // uma gravação por vez em cada título: ajustar a nota duas vezes seguidas não se atropela
+const naFilaDoDiario = (k, fn) => (filaDiario[k] = (filaDiario[k] || Promise.resolve()).catch(() => {}).then(fn));
+
 /** meta = { tipo, id, titulo, ano, data, poster, duracao, tmdb, pop, generos }; mudanca = { visto, nota, curtido, quero, seguindo }. */
 export function marcar(meta, mudanca) {
   conferirDono();
@@ -132,7 +145,9 @@ export function marcar(meta, mudanca) {
   const reg = { ...antes, ...meta, ...mudanca, em: new Date().toISOString() };
   if (mudanca.quero && !antes.quero) reg.queroEm = reg.em;
   const deuNota = 'nota' in mudanca && mudanca.nota != null;
-  if ((mudanca.visto && !antes.visto) || deuNota) reg.vistoEm = hoje();
+  // filme já visto (ou série já avaliada): mexer na nota só troca a nota, não conta como ver de novo
+  const estreiaNoDiario = meta.tipo === 'filme' ? !!reg.visto && !antes.visto : deuNota && antes.nota == null;
+  if (estreiaNoDiario) reg.vistoEm = hoje();
   const emUso = reg.visto || reg.nota != null || reg.curtido || reg.quero || reg.seguindo || reg.review;
   if (emUso) d.titulos[k] = reg; else delete d.titulos[k];
   salvar();
@@ -149,22 +164,15 @@ export function marcar(meta, mudanca) {
         ? b.from('quero_ver').upsert({ ...chave, juntos: false, adicionado_em: reg.queroEm })
         : b.from('quero_ver').delete().match({ ...chave, juntos: false }));
     }
-    // Diário sem clique a mais (pedido do João): dar nota ou marcar como visto registra sozinho a sessão
-    // de hoje, e a atividade aparece no Início para os dois. Se a sessão de hoje já existe, só a nota
-    // dela muda. Se o filme já tinha sido visto antes, a sessão entra como "revisto".
-    const entraNoDiario = meta.tipo === 'filme' ? reg.visto && (!antes.visto || deuNota) : deuNota; // série: entra quando recebe nota
-    if (entraNoDiario) {
-      pedidos.push((async () => {
-        const deHoje = await b.from('diario').update({ nota: reg.nota ?? null }).match({ ...chave, data: hoje() }).select('id');
-        if (deHoje.error || deHoje.data.length) return deHoje;
-        return b.from('diario').insert({ ...chave, data: hoje(), nota: reg.nota ?? null, revisto: meta.tipo === 'filme' && !!antes.visto, origem: 'app' });
-      })());
-    } else if ('nota' in mudanca) {
-      // nota retirada: a sessão de hoje (se houver) fica sem nota
-      pedidos.push(b.from('diario').update({ nota: null }).match({ ...chave, data: hoje() }));
+    // Diário sem clique a mais (pedido do João): dar nota ou marcar como visto pela primeira vez registra
+    // sozinho a sessão de hoje. Depois disso, mexer na nota só troca a nota da última sessão; linha nova
+    // de filme já visto só pelo botão "Vi de novo".
+    if (estreiaNoDiario || ('nota' in mudanca && mudanca.visto !== false)) {
+      const dia = estreiaNoDiario || reg.nota != null ? reg.vistoEm : null;
+      pedidos.push(naFilaDoDiario(k, () => notaNoDiario(b, chave, dia, reg.nota ?? null, estreiaNoDiario)));
     }
     if (meta.tipo === 'filme' && antes.visto && mudanca.visto === false && antes.vistoEm === hoje()) {
-      pedidos.push(b.from('diario').delete().match({ ...chave, data: hoje(), origem: 'app' }));
+      pedidos.push(naFilaDoDiario(k, () => b.from('diario').delete().match({ ...chave, data: hoje(), origem: 'app' })));
     }
     return Promise.all(pedidos);
   });

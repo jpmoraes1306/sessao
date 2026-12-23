@@ -181,15 +181,15 @@ function corpoPerfil(pessoa, ehMeu, d, e) {
     ${e.maisAntigo ? `<div class="fact"><em>O mais antigo</em><a href="#/filme/${e.maisAntigo.id}">${esc(e.maisAntigo.titulo)}</a> (${e.maisAntigo.ano})</div>` : ''}</div></section>` : ''}`;
 }
 
-/** Cartão "Caça ao símbolo": qual é o símbolo de hoje, se você já achou, o placar do mês e a dica do lugar. */
+/** Cartão "Caça ao símbolo": o enigma do símbolo (o nome só depois de achar), o placar do mês e o enigma do lugar. */
 function cartaoOvo() {
   const s = ovo.simboloDeHoje();
   const achei = ovo.acheiHoje();
   const placar = ovo.placarDoMes();
-  return `<p class="ovo-hoje"><span class="ovo-m">${s.svg}</span><span>Agora o símbolo escondido é <b>${esc(s.nome)}</b>. ${achei ? `Você já achou${typeof achei === 'string' ? ` às ${achei}` : ''}.` : 'Está em algum lugar do app, e quem achar primeiro ganha a rodada.'}</span></p>
+  return `<p class="ovo-hoje"><span class="ovo-m">${achei ? s.svg : '?'}</span><span>${achei ? `Era <b>${esc(s.nome)}</b>. Você já achou${typeof achei === 'string' ? ` às ${achei}` : ''}.` : `<b>${esc(s.enigma)}</b> Quem achar primeiro ganha a rodada.`}</span></p>
     ${placar ? ovo.htmlPlacar(placar, 'Quem achou primeiro, placar') : ''}
-    <div class="actions">${achei ? '' : '<button class="btn small" data-acao="dica">Me dá uma dica do lugar</button>'}${placar ? `<a class="btn small on-star" href="#/${ovo.jogoDoDia()}/hoje">Jogo de hoje: ${ovo.NOME_DO_JOGO[ovo.jogoDoDia()]}</a>` : ''}</div>
-    <p class="note">Troca duas vezes por dia, ao meio-dia e à meia-noite (a próxima troca é ${ovo.proximaTroca()}). Achar o símbolo mostra o Dafoe e o Cage da vez. Os dois jogos se revezam, um dia cada: Seis graus e Frame do dia.</p>`;
+    <div class="actions">${achei ? '' : '<button class="btn small" data-acao="dica">Onde procurar?</button>'}${placar ? `<a class="btn small on-star" href="#/${ovo.jogoDoDia()}/hoje">Jogo de hoje: ${ovo.NOME_DO_JOGO[ovo.jogoDoDia()]}</a>` : ''}</div>
+    <p class="note">Troca duas vezes por dia, ao meio-dia e à meia-noite (a próxima troca é ${ovo.proximaTroca()}). Quem acha é recebido por dois velhos conhecidos. Os dois jogos se revezam, um dia cada: Seis graus e Frame do dia.</p>`;
 }
 
 // achou o símbolo com o Perfil aberto por baixo: o cartão passa a dizer "você já achou" na hora
@@ -395,7 +395,7 @@ function ligar(el) {
       try { const n = await avisos.testar(); toast(n ? 'Aviso de teste enviado' : 'Nenhum aparelho recebeu. Desligue e ative de novo.'); } catch { toast('Não deu para mandar o teste'); }
       b.disabled = false;
     } else if (acao === 'dica') {
-      b.outerHTML = `<p style="color:var(--fg)">Agora está ${ovo.dicaDeHoje()}.</p>`;
+      b.outerHTML = `<p style="color:var(--fg)">${esc(ovo.dicaDeHoje())}</p>`;
     } else if (acao === 'limpar-cache') {
       await limparCache();
       toast('Cache limpo');
