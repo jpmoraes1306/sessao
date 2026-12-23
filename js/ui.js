@@ -19,10 +19,12 @@ export const rodada = () => hoje() + (horaDeBrasilia() >= 12 ? 'b' : '');
 export const numeroDaRodada = (chave = rodada()) => Math.floor(Date.parse(`${chave.slice(0, 10)}T12:00:00Z`) / 864e5) * 2 + (chave.length > 10 ? 1 : 0);
 /** Quando a rodada troca: "ao meio-dia" ou "à meia-noite". */
 export const proximaTroca = () => (horaDeBrasilia() >= 12 ? 'à meia-noite' : 'ao meio-dia');
-/** O jogo do dia: os dois jogos se revezam, um dia cada ("estrelas" = ligar dois atores no mapa; "frame" = adivinhar o
-    quadro). Vale o dia de Brasília; as duas rodadas do mesmo dia são do mesmo jogo. */
-export const jogoDoDia = () => (Math.floor(Date.parse(`${hoje()}T12:00:00Z`) / 864e5) % 2 ? 'estrelas' : 'frame');
+/** Os dois jogos ficam abertos em toda rodada; a pessoa escolhe em #/jogo/hoje. */
 export const NOME_DO_JOGO = { estrelas: 'Seis graus', frame: 'Frame do dia' };
+/** A época de um título, em enigma (dica dos dois jogos). */
+export const epocaEmEnigma = (ano) => (!ano ? 'O tempo apagou a data desta história.' : ano >= 2020 ? 'Ainda está fresco na memória do mundo.' : ano >= 2010 ? 'O streaming já rondava as salas quando isto apareceu.' : ano >= 2000 ? 'O século ainda era novo, e o DVD reinava.' : ano >= 1990 ? 'Alguém rebobinou esta fita antes de devolver.' : ano >= 1970 ? 'Do tempo em que o telefone tinha fio.' : 'Quem viu na estreia já contou aos netos.');
+/** "Martin Scorsese" -> "M. S." */
+export const iniciaisDe = (nome) => String(nome || '').split(/\s+/).filter(Boolean).map((x) => `${x[0].toUpperCase()}.`).join(' ');
 export const dataBR = (iso) => (iso ? iso.slice(0, 10).split('-').reverse().join('/') : '');
 const meioDia = (iso) => new Date(`${iso.slice(0, 10)}T12:00:00`);
 /** "sex, 22/11" (com o ano quando não é o ano atual). */

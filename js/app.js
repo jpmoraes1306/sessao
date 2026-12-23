@@ -1,6 +1,6 @@
 // Partida do app e navegação.
 // Rotas (no #): /inicio /buscar /lista /diario /perfil são abas;
-// /filme/ID /serie/ID /pessoa/ID (e /reviews/filme-ID, /ranking/pessoa-ID, /editar/favoritos, /editar/lista-ID, /frame/hoje) abrem por cima,
+// /filme/ID /serie/ID /pessoa/ID (e /reviews/filme-ID, /ranking/pessoa-ID, /editar/favoritos, /editar/lista-ID, /jogo/hoje, /frame/hoje, /estrelas/hoje) abrem por cima,
 // na "ficha". O botão voltar do celular funciona.
 import { carregarChaves } from './config.js';
 import { $, $$, esc, esqueletoFicha, erroFicha, toast } from './ui.js';
@@ -19,6 +19,7 @@ import * as ranking from './telas/ranking.js';
 import * as editar from './telas/editar.js';
 import * as frame from './telas/frame.js';
 import * as estrelas from './telas/estrelas.js';
+import * as jogo from './telas/jogo.js';
 import * as dados from './dados.js';
 import * as social from './social.js';
 import { simboloEscondido, esconderijoDeHoje } from './ovo.js';
@@ -26,7 +27,7 @@ import * as nuvem from './nuvem.js';
 
 const ABAS = { inicio, buscar, lista, diario, perfil };
 const NOMES = { inicio: 'Início', buscar: 'Buscar', lista: 'Quero ver', diario: 'Diário', perfil: 'Perfil' };
-const FICHAS = { filme, serie, pessoa, importar, calendario, reviews, ranking, editar, frame, estrelas };
+const FICHAS = { filme, serie, pessoa, importar, calendario, reviews, ranking, editar, frame, estrelas, jogo };
 
 const view = $('#view');
 const sheet = $('#sheet');

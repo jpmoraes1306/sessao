@@ -2,15 +2,16 @@
 // ele entra ligado a esse ator; depois digita um ator desse título, e assim o mapa cresce até os dois se encontrarem.
 // Menos títulos no caminho, melhor. Há um par por rodada (troca à meia-noite e ao meio-dia de Brasília), tirado do
 // elenco dos filmes que VOCÊS DOIS viram e gravado na conta (quem abre primeiro sorteia), então é o mesmo para os dois.
-// É o jogo dos dias ímpares; nos pares o jogo é o frame (ver jogoDoDia em ui.js). Rota: #/estrelas/hoje.
+// São no máximo duas dicas por rodada, em enigma. Rota: #/estrelas/hoje.
 import * as tmdb from '../tmdb.js';
 import * as dados from '../dados.js';
 import * as nuvem from '../nuvem.js';
 import * as social from '../social.js';
 import * as jogos from '../jogos.js';
-import { $, esc, poster, foto, rodada, numeroDaRodada, proximaTroca, jogoDoDia, NOME_DO_JOGO, toast, perguntar } from '../ui.js';
+import { $, esc, poster, foto, rodada, numeroDaRodada, proximaTroca, epocaEmEnigma, iniciaisDe, toast, perguntar } from '../ui.js';
 
 const LOCAL = 'sessao:estrelas';  // o mapa em andamento desta rodada, para não zerar ao sair e voltar
+const MAX_DICAS = 2;
 const TIPOS = new Set(['ator', 'filme', 'serie']);
 const sorteio = (n, sal) => (Math.imul(n + sal, 2654435761) >>> 8);
 const embaralhar = (lista, n) => [...lista].sort((a, b) => sorteio(a.id, n) - sorteio(b.id, n));
@@ -90,7 +91,6 @@ export async function abrir(el, _id, ctx) {
   const u = nuvem.usuario();
   const o = u ? nuvem.outro() : null;
   if (!u || !o) { el.innerHTML = aviso('É um jogo para os dois', 'Entre na sua conta para jogar. Os atores saem dos filmes que você e o outro já viram.<div class="actions"><a class="btn small" href="#/perfil">Abrir o Perfil</a></div>'); return; }
-  if (jogoDoDia() !== 'estrelas') { el.innerHTML = aviso(`Hoje o jogo é o ${NOME_DO_JOGO.frame}`, 'Os dois jogos se revezam, um dia cada. O Seis graus volta amanhã.<div class="actions"><a class="btn small on-star" href="#/frame/hoje">Jogar o frame</a></div>'); return; }
   const b = nuvem.banco();
   const dia = rodada();
   let P; let jogadas; let mes;
@@ -131,7 +131,7 @@ export async function abrir(el, _id, ctx) {
     if (g?.dia === dia && g.de === u.id && Array.isArray(g.nos) && Array.isArray(g.arestas)) {
       for (const x of g.nos) if (TIPOS.has(x?.tipo) && Number(x.id)) por({ tipo: x.tipo, id: Number(x.id), nome: x.nome, titulo: x.titulo, foto: x.foto, poster: x.poster, ano: x.ano });
       arestas = g.arestas.filter((e) => Array.isArray(e) && nos.has(e[0]) && nos.has(e[1]));
-      palpites = Number(g.palpites) || 0; dicas = Number(g.dicas) || 0;
+      palpites = Number(g.palpites) || 0; dicas = Math.min(MAX_DICAS, Number(g.dicas) || 0);
     }
   } catch { /* começa só com os dois atores */ }
   const guardar = () => {
@@ -345,8 +345,8 @@ export async function abrir(el, _id, ctx) {
     quadro.addEventListener('wheel', (e) => { e.preventDefault(); zoom(e.deltaY < 0 ? 1.12 : 1 / 1.12, ponto(e)); pintar(); acordar(); }, { passive: false });
   }
 
-  let escolhido = null;      // foto tocada (para a dica)
-  let achados = null;        // sugestões da busca ou da dica: { rotulo, itens, dica } | 'buscando' | 'erro' | null
+  let escolhido = null;      // foto tocada (mostra o nome inteiro)
+  let achados = null;        // sugestões da busca: { itens } | 'buscando' | 'erro' | null
   let recado = '';           // o que aconteceu com o último palpite
   let vezBusca = 0; let espera = 0;
   let ocupado = false;
@@ -358,7 +358,7 @@ export async function abrir(el, _id, ctx) {
     if (achados === 'buscando') return '<div class="es-cx"><div class="skel txt"></div><div class="skel txt" style="width:70%"></div></div>';
     if (achados === 'erro') return '<div class="es-cx"><p class="note">Não deu para buscar. Confira a internet.</p></div>';
     if (!achados) return '';
-    return `<div class="es-cx">${achados.rotulo ? `<p class="note">${esc(achados.rotulo)}</p>` : ''}${achados.itens.length ? achados.itens.map(linhaSugestao).join('') : '<p class="note">Nada encontrado.</p>'}</div>`;
+    return `<div class="es-cx">${achados.itens.length ? achados.itens.map(linhaSugestao).join('') : '<p class="note">Nada encontrado.</p>'}</div>`;
   }
   const elo = (x) => (x.tipo === 'ator'
     ? `<span class="es-elo" title="${esc(x.nome)}">${foto(x, 'sm')}<small>${esc(x.nome)}</small></span>`
@@ -366,13 +366,20 @@ export async function abrir(el, _id, ctx) {
   const cadeia = (lista) => `<div class="es-cadeia">${lista.map(elo).join('<i>›</i>')}</div>`;
   const texto = (j, quem) => (!j ? `${quem} ainda não jogou` : j.conseguiu ? `${quem} ligou com ${j.filmes} título${j.filmes > 1 ? 's' : ''}` : `${quem} não conseguiu`);
   const contagem = () => { const t = [...nos.values()].filter((x) => x.tipo !== 'ator').length; return `<span><b>${nos.size - t}</b> atores</span><span><b>${t}</b> título${t === 1 ? '' : 's'}</span><span><b>${palpites}</b> palpite${palpites === 1 ? '' : 's'}</span>`; };
-  const recadoPadrao = () => (nos.size > 2 ? 'Toque numa foto se precisar de uma dica. Arraste para arrumar o mapa.' : `Comece por um filme ou série com ${A.nome} ou com ${B.nome}.`);
+  const recadoPadrao = () => (nos.size > 2 ? 'Toque numa foto para ver o nome. Arraste para arrumar o mapa.' : `Comece por um filme ou série com ${A.nome} ou com ${B.nome}.`);
 
   function painelDoNo() {
     const n = escolhido ? nos.get(escolhido) : null;
     if (!n || minha) return '';
-    return `<span class="n">${esc(nomeDe(n))}</span><button class="btn small" data-es="dica">Dica</button>`;
+    return `<span class="n">${esc(nomeDe(n))}</span>`;
   }
+  /** As dicas já pedidas, em enigma: a 1ª dá a época do primeiro título de um caminho curto; a 2ª, as iniciais de quem liga os dois lados. */
+  function dicasHtml() {
+    const [t1, ponte] = P.solucao || [];
+    const textos = [`Há um atalho de dois títulos. Sobre o que sai de ${A.nome}: ${epocaEmEnigma(Number(t1?.ano))}`, `No meio do atalho está alguém que assina ${iniciaisDe(ponte?.nome)}`];
+    return textos.slice(0, dicas).map((t) => `<p class="dica">${esc(t)}</p>`).join('');
+  }
+  const botaoDica = () => (dicas >= MAX_DICAS ? 'Acabaram as dicas' : `Dica (${dicas ? 'resta 1' : `restam ${MAX_DICAS}`})`);
 
   function desenhar() {
     const fim = Boolean(minha);
@@ -405,10 +412,13 @@ export async function abrir(el, _id, ctx) {
         <section><h2>Placar <small>rodadas ganhas em ${nomeMes}</small></h2>
           <div class="placar"><div class="${pontos(u.id) > pontos(o.id) ? 'lider' : ''}"><b>${pontos(u.id)}</b>você</div><span>${nomeMes}</span><div class="${pontos(o.id) > pontos(u.id) ? 'lider' : ''}"><b>${pontos(o.id)}</b>${esc(o.nome)}</div></div>
           <div class="grupo"><div class="lin"><span class="n">Nesta rodada<small>${texto(minha, 'Você')} · ${esc(texto(dele, o.nome))}</small></span></div></div></section>
-        <p class="note">Ganha a rodada quem liga com menos títulos. O próximo par sai ${proximaTroca()}; amanhã o jogo é o frame.</p>`
+        <p class="note">Ganha a rodada quem liga com menos títulos. O próximo par sai ${proximaTroca()}.</p>
+        <div class="actions"><a class="btn small" href="#/frame/hoje">Jogar também o Frame do dia</a></div>`
     : `<p class="dica" id="es-recado" aria-live="polite">${esc(recado || recadoPadrao())}</p>
+        <div id="es-dicas">${dicasHtml()}</div>
         <div class="es-conta" id="es-conta">${contagem()}</div>
         <p class="note">Um título só entra se alguém do mapa atuou nele; um ator só entra se atuou num título do mapa. Menos títulos no caminho, melhor.</p>
+        <div class="actions"><button class="btn small" data-es="dica" id="es-dica" ${dicas >= MAX_DICAS ? 'disabled' : ''}>${botaoDica()}</button><a class="btn small" href="#/frame/hoje">Trocar para o Frame</a></div>
         <div class="actions"><button class="texto" data-es="desistir" style="color:var(--muted)">Desistir desta rodada</button></div>`}
     </div>`;
     el.scrollTop = rolagem;
@@ -422,6 +432,8 @@ export async function abrir(el, _id, ctx) {
     sincronizarMapa();
     const r = $('#es-recado', el); if (r) r.textContent = recado || recadoPadrao();
     const c = $('#es-conta', el); if (c) c.innerHTML = contagem();
+    const q = $('#es-dicas', el); if (q) q.innerHTML = dicasHtml();
+    const bd = $('#es-dica', el); if (bd) { bd.textContent = botaoDica(); bd.disabled = dicas >= MAX_DICAS; }
     const p = $('#es-painel', el); if (p) { p.innerHTML = painelDoNo(); p.hidden = !escolhido || Boolean(minha); }
     const a = $('#es-achados', el); if (a) a.innerHTML = achadosHtml();
   }
@@ -474,7 +486,7 @@ export async function abrir(el, _id, ctx) {
       achados = 'buscando';
       caixa.innerHTML = achadosHtml();
       let r;
-      try { r = { rotulo: '', itens: (await tmdb.buscar(q)).slice(0, 7) }; } catch { r = 'erro'; }
+      try { r = { itens: (await tmdb.buscar(q)).slice(0, 7) }; } catch { r = 'erro'; }
       if (minhaVez !== vezBusca || !ctx.vivo() || minha) return;
       achados = r;
       const alvo = $('#es-achados', el); if (alvo) alvo.innerHTML = achadosHtml();
@@ -485,7 +497,7 @@ export async function abrir(el, _id, ctx) {
     const bt = e.target.closest('button');
     if (!bt || ocupado) return;
     if (bt.dataset.es === 'centro') { vista.seguir = true; acordar(); return; }
-    if (bt.dataset.no) { // tocou numa foto do mapa: mostra o nome e a opção de dica
+    if (bt.dataset.no) { // tocou numa foto do mapa: mostra o nome inteiro
       if (minha || arrastouAgora) return;
       escolhido = escolhido === bt.dataset.no ? null : bt.dataset.no;
       atualizar();
@@ -498,11 +510,9 @@ export async function abrir(el, _id, ctx) {
         const [tipo, id] = bt.dataset.palpite.split(':');
         const c = (achados?.itens || []).find((x) => (x.tipo === 'pessoa' ? 'ator' : x.tipo) === tipo && x.id === Number(id));
         if (!c) return;
-        const daDica = Boolean(achados?.dica);
         bt.disabled = true;
         clearTimeout(espera); vezBusca++; // uma busca a caminho não reabre a lista por cima do palpite
         try { await tentar({ ...c, tipo: tipo === 'ator' ? 'ator' : tipo === 'serie' ? 'serie' : 'filme', id: Number(id) }); } catch { recado = 'Não deu para conferir agora. Confira a internet.'; palpites--; }
-        if (daDica) dicas++;
         guardar(); // antes de qualquer saída: o palpite vale mesmo que a pessoa tenha saído da tela no meio
         if (!ctx.vivo()) return;
         achados = null; escolhido = null;
@@ -510,21 +520,10 @@ export async function abrir(el, _id, ctx) {
         if (caminhoMaisCurto()) { await terminar(true); return; }
         atualizar();
       } else if (bt.dataset.es === 'dica') {
-        const n = nos.get(escolhido);
-        if (!n) return;
-        achados = 'buscando'; atualizar();
-        try {
-          if (n.tipo === 'ator') {
-            const lista = (await tmdb.titulosComoAtor(n.id)).filter((t) => !nos.has(K(t))).slice(0, 8);
-            achados = { dica: true, rotulo: `Dica: títulos com ${n.nome}.`, itens: lista };
-          } else {
-            const lista = (await tmdb.elencoCompleto(n.tipo, n.id)).filter((p) => !nos.has(`ator:${p.id}`)).slice(0, 10).map((p) => ({ tipo: 'ator', ...p }));
-            achados = { dica: true, rotulo: `Dica: parte do elenco de ${n.titulo}.`, itens: lista };
-          }
-        } catch { achados = 'erro'; }
-        if (!ctx.vivo()) return;
+        if (dicas >= MAX_DICAS) return;
+        dicas++;
+        guardar(); // sair e voltar não devolve a dica
         atualizar();
-        $('.es-busca', el)?.scrollIntoView({ block: 'start', behavior: calmo() ? 'auto' : 'smooth' }); // a lista da dica abre embaixo do campo
       } else if (bt.dataset.es === 'desistir') {
         if (!(await perguntar({ titulo: 'Desistir desta rodada?', texto: 'Você vê um caminho possível, mas não joga de novo até a próxima troca.', sim: 'Desistir', nao: 'Continuar tentando' }))) return;
         if (!ctx.vivo()) return;

@@ -188,8 +188,8 @@ function cartaoOvo() {
   const placar = ovo.placarDoMes();
   return `<p class="ovo-hoje"><span class="ovo-m">${achei ? s.svg : '?'}</span><span>${achei ? `Era <b>${esc(s.nome)}</b>. Você já achou${typeof achei === 'string' ? ` às ${achei}` : ''}.` : `<b>${esc(s.enigma)}</b> Quem achar primeiro ganha a rodada.`}</span></p>
     ${placar ? ovo.htmlPlacar(placar, 'Quem achou primeiro, placar') : ''}
-    <div class="actions">${achei ? '' : '<button class="btn small" data-acao="dica">Onde procurar?</button>'}${placar ? `<a class="btn small on-star" href="#/${ovo.jogoDoDia()}/hoje">Jogo de hoje: ${ovo.NOME_DO_JOGO[ovo.jogoDoDia()]}</a>` : ''}</div>
-    <p class="note">Troca duas vezes por dia, ao meio-dia e à meia-noite (a próxima troca é ${ovo.proximaTroca()}). Quem acha é recebido por dois velhos conhecidos. Os dois jogos se revezam, um dia cada: Seis graus e Frame do dia.</p>`;
+    <div class="actions">${achei ? '' : '<button class="btn small" data-acao="dica">Onde procurar?</button>'}${placar ? `<a class="btn small on-star" href="#/jogo/hoje">Escolher o jogo de hoje</a>` : ''}</div>
+    <p class="note">Troca duas vezes por dia, ao meio-dia e à meia-noite (a próxima troca é ${ovo.proximaTroca()}). Quem acha é recebido por dois velhos conhecidos. Nos jogos, você escolhe: Frame do dia ou Seis graus.</p>`;
 }
 
 // achou o símbolo com o Perfil aberto por baixo: o cartão passa a dizer "você já achou" na hora

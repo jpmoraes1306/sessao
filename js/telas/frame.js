@@ -7,7 +7,7 @@ import * as dados from '../dados.js';
 import * as nuvem from '../nuvem.js';
 import * as social from '../social.js';
 import * as jogos from '../jogos.js';
-import { $, esc, rodada, numeroDaRodada, proximaTroca, jogoDoDia, NOME_DO_JOGO, toast } from '../ui.js';
+import { $, esc, rodada, numeroDaRodada, proximaTroca, epocaEmEnigma, iniciaisDe, toast } from '../ui.js';
 import { img } from '../tmdb.js';
 
 const ZOOM = [3.4, 2.1, 1.35]; // quanto a imagem fica ampliada na 1ª, 2ª e 3ª tentativa
@@ -123,8 +123,6 @@ export async function abrir(el, _id, ctx) {
   const u = nuvem.usuario();
   const o = u ? nuvem.outro() : null;
   if (!u || !o) { el.innerHTML = aviso('É um jogo para os dois', 'Entre na sua conta para jogar. O quadro sai dos filmes e séries que você e o outro já viram.<div class="actions"><a class="btn small" href="#/perfil">Abrir o Perfil</a></div>'); return; }
-  // os dois jogos se revezam, um dia cada
-  if (jogoDoDia() !== 'frame') { el.innerHTML = aviso(`Hoje o jogo é o ${NOME_DO_JOGO.estrelas}`, 'Os dois jogos se revezam, um dia cada. O frame volta amanhã.<div class="actions"><a class="btn small on-star" href="#/estrelas/hoje">Jogar o Seis graus</a></div>'); return; }
   const b = nuvem.banco();
   const dia = rodada(); // a chave da rodada: o dia de manhã, o dia com "b" da tarde em diante
   let F; let jogadas; let mes;
@@ -179,9 +177,9 @@ export async function abrir(el, _id, ctx) {
   // dicas em enigma: no 1º erro, só a época; no 2º, as iniciais de quem fez (ou o ano, se não se sabe quem fez)
   const enigma = (n) => {
     const ano = Number(certo.ano);
-    const epoca = !ano ? 'O tempo apagou a data desta história.' : ano >= 2020 ? 'Ainda está fresco na memória do mundo.' : ano >= 2010 ? 'O streaming já rondava as salas quando isto apareceu.' : ano >= 2000 ? 'O século ainda era novo, e o DVD reinava.' : ano >= 1990 ? 'Alguém rebobinou esta fita antes de devolver.' : ano >= 1970 ? 'Do tempo em que o telefone tinha fio.' : 'Quem viu na estreia já contou aos netos.';
+    const epoca = epocaEmEnigma(ano);
     if (n < 2) return epoca;
-    const iniciais = diretor.split(/\s+/).filter(Boolean).map((x) => `${x[0].toUpperCase()}.`).join(' ');
+    const iniciais = iniciaisDe(diretor);
     return iniciais ? `${epoca} Quem fez assina ${iniciais}` : ano ? `${epoca} Some os algarismos do ano: dá ${[...String(ano)].reduce((s, x) => s + Number(x), 0)}.` : epoca;
   };
   /** antes = ampliação que estava na tela, para a imagem abrir com movimento em vez de trocar de uma vez. */
@@ -205,7 +203,8 @@ export async function abrir(el, _id, ctx) {
       ${fim ? `<section><h2>Placar <small>acertos em ${nomeMes}</small></h2>
         <div class="placar"><div class="${eu > ele ? 'lider' : ''}"><b>${eu}</b>você</div><span>${nomeMes}</span><div class="${ele > eu ? 'lider' : ''}"><b>${ele}</b>${esc(o.nome)}</div></div>
         <div class="grupo"><div class="lin"><span class="n">Nesta rodada<small>${resultado(minha, 'Você')} · ${esc(resultado(dele, o.nome))}</small></span></div></div></section>
-        <p class="note">O próximo quadro sai ${proximaTroca()}; amanhã o jogo é o Seis graus. O frame só usa filmes e séries que os dois já viram.</p>` : ''}
+        <p class="note">O próximo quadro sai ${proximaTroca()}. O frame só usa filmes e séries que os dois já viram.</p>` : ''}
+      <div class="actions"><a class="btn small" href="#/estrelas/hoje">${fim ? 'Jogar também o' : 'Trocar para o'} Seis graus</a></div>
     </div>`;
     const foto = $('.frame img', el);
     if (antes && foto) {
