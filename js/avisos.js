@@ -19,6 +19,22 @@ function bytes(base64url) {
   return Uint8Array.from(atob(b64), (c) => c.charCodeAt(0));
 }
 
+/** Grava a inscrição na conta e apaga a anterior deste aparelho: o celular troca de inscrição sozinho,
+    e a Apple continua aceitando envios para a que morreu. */
+const ULTIMA = 'sessao:inscricao';
+async function guardar(sub) {
+  const j = sub.toJSON();
+  const tabela = () => nuvem.banco().from('push_inscricoes');
+  const { error } = await tabela().upsert({ endpoint: j.endpoint, chaves: j.keys, user_id: nuvem.usuario().id });
+  if (error) return error;
+  try {
+    const velha = localStorage.getItem(ULTIMA);
+    if (velha && velha !== j.endpoint && (await tabela().delete().eq('endpoint', velha)).error) return null; // tenta de novo na próxima
+    localStorage.setItem(ULTIMA, j.endpoint);
+  } catch { /* sem espaço ou sem internet: a velha fica lá, sem atrapalhar */ }
+  return null;
+}
+
 async function inscricao() {
   const reg = await navigator.serviceWorker.ready;
   return reg.pushManager.getSubscription();
@@ -35,8 +51,7 @@ export async function estado() {
     // entrou neste aparelho): grava de novo, para "ligado" querer dizer que o aviso chega mesmo.
     const eu = nuvem.usuario()?.id;
     if (eu) {
-      const j = sub.toJSON();
-      const { error } = await nuvem.banco().from('push_inscricoes').upsert({ endpoint: j.endpoint, chaves: j.keys, user_id: eu });
+      const error = await guardar(sub);
       if (error?.code === RECUSADO) {
         // a inscrição deste navegador está guardada na conta do outro (ele usou este aparelho e não saiu pelo botão):
         // os avisos dele continuariam chegando aqui. Desfaz a inscrição; "Ativar" cria uma nova, desta conta.
@@ -60,13 +75,12 @@ export async function ligar(permitido = suportado() && Notification.permission =
     const { chave } = await chamar('vapid');
     const reg = await navigator.serviceWorker.ready;
     const inscrever = () => reg.pushManager.subscribe({ userVisibleOnly: true, applicationServerKey: bytes(chave) });
-    const guardar = (s) => { const j = s.toJSON(); return nuvem.banco().from('push_inscricoes').upsert({ endpoint: j.endpoint, chaves: j.keys, user_id: nuvem.usuario().id }); };
     let sub = (await reg.pushManager.getSubscription()) || await inscrever();
-    let { error } = await guardar(sub);
+    let error = await guardar(sub);
     if (error?.code === RECUSADO) { // a inscrição antiga deste navegador é da outra conta: faz uma nova, desta
       await sub.unsubscribe().catch(() => {});
       sub = await inscrever();
-      ({ error } = await guardar(sub));
+      error = await guardar(sub);
     }
     if (error) return 'Não deu para guardar a inscrição.';
     lembrarQue('1');
