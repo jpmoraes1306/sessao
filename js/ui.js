@@ -55,6 +55,9 @@ export function selo(n, vazio = '') {
   return `<span class="selo" aria-label="nota ${notaMinha(n)} de 10">${notaMinha(n)}</span>`;
 }
 const MARCAS = Array.from({ length: 11 }, (_, i) => `<span>${i % 5 === 0 ? i : ''}</span>`).join('');
+// A barra e a bolinha são traços de SVG, e não o fundo do controle: o modo escuro forçado do navegador da Samsung
+// repinta fundos claros (a bolinha branca virava cinza-escuro), mas não mexe nos traços.
+const TRACO = (qual) => `<svg class="barra ${qual}" aria-hidden="true"><line x1="4" y1="4" x2="100%" y2="4"/></svg>`;
 /** Bloco "Sua nota": o número grande e uma régua de arrastar de 0 a 10. `alvo` vira data-* para a
     tela saber de quem é a nota. Quem grava é a tela, por `ligarReguas`; "Tirar nota" é um botão data-r="tirar". */
 export function blocoNota(r, rotulo = 'Sua nota', alvo = '') {
@@ -62,7 +65,7 @@ export function blocoNota(r, rotulo = 'Sua nota', alvo = '') {
   const v = r == null ? 0 : Math.round(r);
   return `<div class="rate${menor ? ' menor' : ''}" ${alvo}>
     <div class="rate-t"><span>${rotulo}</span><output class="rate-n${r != null ? ' tem' : ''}">${r != null ? notaMinha(r) : '—'}</output></div>
-    <input type="range" class="regua${r == null ? ' vazia' : ''}" min="0" max="10" step="1" value="${v}" style="--p:${v * 10}%" aria-label="${rotulo}, de 0 a 10">
+    <div class="regua-cx${r == null ? ' vazia' : ''}" style="--v:${v}">${TRACO('fundo')}${TRACO('cheia')}<svg class="bolinha" viewBox="0 0 28 28" aria-hidden="true"><circle cx="14" cy="14" r="7"/></svg><input type="range" class="regua" min="0" max="10" step="1" value="${v}" aria-label="${rotulo}, de 0 a 10"></div>
     <div class="marcas" aria-hidden="true">${MARCAS}</div>
     <div class="rate-d"><span>${r == null ? 'Arraste a bolinha para dar a nota' : ''}</span>${r != null ? '<button class="texto" data-r="tirar">Tirar nota</button>' : ''}</div></div>`;
 }
@@ -72,8 +75,9 @@ export function ligarReguas(raiz, aoGravar) {
     const x = e.target;
     if (!x.classList?.contains('regua')) return;
     x.dataset.mexeu = '1';
-    x.style.setProperty('--p', `${x.value * 10}%`);
-    x.classList.remove('vazia');
+    const cx = x.closest('.regua-cx');
+    cx?.style.setProperty('--v', x.value);
+    cx?.classList.remove('vazia');
     const n = x.closest('.rate')?.querySelector('.rate-n');
     if (n) { n.textContent = x.value; n.classList.add('tem'); }
   };
