@@ -333,11 +333,12 @@ async function testarAvisos(cartao) {
     '': 'Os dois avisos chegaram. Se nenhum apareceu na tela, o celular está escondendo: veja Ajustes → Notificações → Sessão, e o modo Foco.',
     permissao: 'O celular não deixa o Sessão mandar avisos. Libere em Ajustes → Notificações → Sessão.',
     mostrar: 'O celular não conseguiu mostrar nem o aviso dele mesmo. Feche o app por completo e teste de novo.',
-    inscricao: 'Não deu para inscrever este celular. Confira a internet e teste de novo.',
+    inscricao: 'Este celular ficou sem inscrição. Toque em "Ativar avisos", logo acima, e teste de novo.',
     envio: 'A inscrição foi refeita, mas o envio falhou. Teste de novo em um minuto.',
     chegada: 'O aviso 2 saiu do servidor, mas não chegou em 20 segundos. Espere um minuto e veja se ele aparece.',
   }[onde];
   ol.append(fim);
+  if (onde === 'inscricao') { await cartaoAvisos(cartao.parentElement); cartao.append(ol); } // o botão passa a ser "Ativar avisos"
 }
 
 /** Cada tipo de aviso pode ser desligado; os nomes são os mesmos que o servidor usa. */

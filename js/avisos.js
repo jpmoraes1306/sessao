@@ -49,11 +49,13 @@ export async function estado() {
   } catch { return 'desligado'; }
 }
 
-/** Pede a permissão, inscreve o aparelho e guarda a inscrição na conta. Devolve '' ou o texto do problema. */
-export async function ligar() {
+/** Pede a permissão, inscreve o aparelho e guarda a inscrição na conta. Devolve '' ou o texto do problema.
+    No iPhone, pedir a permissão sem um toque da pessoa volta como negada mesmo quando ela já foi dada:
+    só pede se ainda falta. `permitido`: quem chama acabou de receber o sim. */
+export async function ligar(permitido = suportado() && Notification.permission === 'granted') {
   if (!suportado()) return 'Este navegador não recebe avisos.';
   if (!nuvem.usuario()) return 'Entre na sua conta primeiro.';
-  if ((await Notification.requestPermission()) !== 'granted') return 'A permissão de avisos foi negada.';
+  if (!permitido && (await Notification.requestPermission()) !== 'granted') return 'A permissão de avisos foi negada.';
   try {
     const { chave } = await chamar('vapid');
     const reg = await navigator.serviceWorker.ready;
@@ -72,7 +74,7 @@ export async function ligar() {
     return '';
   } catch (erro) {
     console.warn('avisos:', erro);
-    return 'Não deu para ativar os avisos agora.';
+    return `Não deu para ativar os avisos agora (${erro?.name || 'erro'}).`;
   }
 }
 
@@ -137,7 +139,7 @@ export async function testar(passo) {
       || await etapa('inscricao', 'Inscrição nova', async () => {
         const velha = await reg.pushManager.getSubscription();
         if (velha) await velha.unsubscribe();
-        const problema = await ligar();
+        const problema = await ligar(true);
         if (problema) recusar(problema);
         const nova = await reg.pushManager.getSubscription();
         if (velha && nova?.endpoint !== velha.endpoint) await nuvem.banco().from('push_inscricoes').delete().eq('endpoint', velha.endpoint);
