@@ -50,3 +50,6 @@ export const temStreamings = () => MEUS_STREAMINGS.size > 0;
 let guardados = null;
 try { guardados = JSON.parse(localStorage.getItem(K_STREAMINGS) || 'null'); } catch { /* usa o padrão */ }
 definirStreamings(Array.isArray(guardados) ? guardados : null);
+
+/** Versão que está rodando, mostrada no Perfil. Trocar junto com VERSAO em sw.js. */
+export const VERSAO_APP = 'v38';

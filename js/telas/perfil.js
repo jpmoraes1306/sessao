@@ -7,7 +7,7 @@ import * as tmdb from '../tmdb.js';
 import { img } from '../tmdb.js';
 import * as ovo from '../ovo.js';
 import { simboloEscondido } from '../ovo.js';
-import { chave, salvarChaves, MEUS_STREAMINGS, SERVICOS } from '../config.js';
+import { chave, salvarChaves, MEUS_STREAMINGS, SERVICOS, VERSAO_APP } from '../config.js';
 import * as avisos from '../avisos.js';
 import * as trakt from '../trakt.js';
 import { limpar as limparCache } from '../cache.js';
@@ -313,7 +313,7 @@ async function cartaoAvisos(el) {
   const botoes = { ligado: '<button class="btn small" data-acao="aviso-teste">Mandar um aviso de teste</button><button class="btn small" data-acao="avisos-desligar">Desligar</button>', desligado: '<button class="btn small on-seen" data-acao="avisos-ligar">Ativar avisos</button>' }[e] || '';
   if (!$('#cartao-avisos', el)) return;
   c.innerHTML = `<p>Estreias, episódios, o que o outro viu e mais. Você escolhe os tipos logo abaixo.</p>
-    <p class="${e === 'ligado' ? 'ok' : ''}" style="${e === 'ligado' ? '' : 'color:var(--fg)'}">${texto}</p>${botoes ? `<div class="actions">${botoes}</div>` : ''}`;
+    <p class="${e === 'ligado' ? 'ok' : ''}" style="${e === 'ligado' ? '' : 'color:var(--fg)'}">${texto} Versão ${VERSAO_APP}.</p>${botoes ? `<div class="actions">${botoes}</div>` : ''}`;
 }
 
 /** Mostra o teste etapa por etapa, para dar para ver onde o aviso se perde. */

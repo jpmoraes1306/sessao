@@ -2,7 +2,7 @@
    - Arquivos do app: rede primeiro, cache como reserva (abre sem internet e nunca fica preso em versão velha).
    - Imagens do TMDB e fontes: cache primeiro.
    - APIs (TMDB, OMDb): passam direto; o cache delas é feito pelo próprio app (IndexedDB). */
-const VERSAO = 'v37';
+const VERSAO = 'v38';
 const CACHE_APP = `sessao-app-${VERSAO}`;
 const CACHE_IMG = 'sessao-img-v1';
 const CACHE_FONTE = 'sessao-fonte-v1';
@@ -17,7 +17,7 @@ const CASCA = [
 ];
 
 self.addEventListener('install', (e) => {
-  e.waitUntil(caches.open(CACHE_APP).then((c) => c.addAll(CASCA)).catch(() => {}).then(() => self.skipWaiting()));
+  e.waitUntil(caches.open(CACHE_APP).then((c) => c.addAll(CASCA.map((u) => new Request(u, { cache: 'reload' })))).catch(() => {}).then(() => self.skipWaiting()));
 });
 
 self.addEventListener('activate', (e) => {
@@ -31,7 +31,8 @@ self.addEventListener('activate', (e) => {
 async function redePrimeiro(req) {
   const cache = await caches.open(CACHE_APP);
   try {
-    const r = await fetch(req);
+    // 'no-cache': pergunta ao servidor se mudou. Sem isso, o navegador segura a versão antiga por 10 minutos
+    const r = await fetch(req, { cache: 'no-cache' });
     if (r.ok) cache.put(req, r.clone());
     return r;
   } catch (erro) {
