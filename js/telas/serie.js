@@ -6,7 +6,7 @@ import * as nuvem from '../nuvem.js';
 import { grupoSocial, botaoRever, botaoFavorito, tocarExtra, montarReviews, montarCuriosidades } from './comum.js';
 import { simboloEscondido } from '../ovo.js';
 import { secaoComunidade } from './reviews.js';
-import { $, esc, nota, notaMinha, selo, blocoNota, ligarReguas, poster, elencoJunto, tile, blocoNotas, blocoProvedores, erroFicha, toast, perguntar, dataCurta, contagem, hoje, corDe, IC } from '../ui.js';
+import { $, esc, nota, notaMinha, selo, blocoNota, ligarReguas, poster, elencoJunto, tile, blocoNotas, blocoProvedores, botaoStremio, erroFicha, toast, perguntar, dataCurta, contagem, hoje, corDe, IC } from '../ui.js';
 import { img } from '../tmdb.js';
 import { secaoPremios, classificacao } from './filme.js';
 
@@ -131,7 +131,7 @@ export async function abrir(el, id, ctx) {
             <div class="ep-nome">${ep ? esc(ep.nome) : '<span class="skel txt" style="display:block;width:70%"></span>'}</div>
             <div class="ep-data">${ep?.data ? dataCurta(ep.data) : ''}</div></div>
         </div>
-        <button class="btn on-seen" data-acao="ver-proximo">✓ Marcar ${cod(prox.t, prox.e)} como visto</button>`;
+        <button class="btn on-seen" data-acao="ver-proximo">✓ Marcar ${cod(prox.t, prox.e)} como visto</button>${botaoStremio('serie', s.imdbId, prox)}`;
     } else {
       corpo = `<p class="ok"><b>${buracos ? 'Você chegou ao último episódio que já saiu.' : s.acabou ? 'Série concluída. Você viu tudo.' : 'Série em dia. Você viu tudo que já saiu.'}</b></p>`;
     }
@@ -186,6 +186,7 @@ export async function abrir(el, id, ctx) {
       </div>
       ${aberto ? `<div class="ep-x">${e.sinopse ? `<p>${esc(e.sinopse)}</p>` : '<p>Sem sinopse no TMDB.</p>'}
         ${futuro ? '' : blocoNota(reg?.r, 'Sua nota para o episódio', `data-alvo="episodio" data-t="${t}" data-e="${e.n}"`)}
+        ${futuro ? '' : botaoStremio('serie', s.imdbId, { t, e: e.n })}
         ${reg ? `<div class="actions" style="align-items:center"><button class="btn small rever" data-acao="rever-ep" data-t="${t}" data-e="${e.n}">${IC.rever}Vi de novo</button>${reg.v > 1 ? `<span class="note">Visto ${reg.v} vezes</span><button class="texto" data-acao="rever-ep-menos" data-t="${t}" data-e="${e.n}">tirar uma</button>` : ''}</div>` : ''}
         ${e.nota && e.votos ? `<p class="note">Média no TMDB: ${nota(e.nota)} (${e.votos} voto${e.votos > 1 ? 's' : ''})</p>` : ''}</div>` : ''}
     </div>`;
@@ -226,7 +227,7 @@ export async function abrir(el, id, ctx) {
     <section><h2>Temporadas <small>toque para ver os episódios</small></h2><div id="temporadas">${temporadas()}</div>
       ${nuvem.usuario() ? '' : '<p class="note">Sem login, o que você marca fica salvo só neste aparelho.</p>'}</section>
     ${s.elenco.length || s.criadores.length ? `<section><h2>Elenco e criação</h2><div class="heads">${elencoJunto(s.criadores, 'Criação', s.elenco, (p) => p.papel || (p.eps ? `${p.eps} eps` : ''))}</div></section>` : ''}
-    <section><h2>Onde assistir <small>no Brasil</small></h2>${blocoProvedores(s.provedores)}</section>
+    <section><h2>Onde assistir <small>no Brasil</small></h2>${blocoProvedores(s.provedores)}${todosNoAr().length ? botaoStremio('serie', s.imdbId) : ''}</section>
     <section id="premios" hidden></section>
     <section id="curiosidades" hidden></section>
     ${nuvem.usuario() ? '<section id="reviews-nossas"></section>' : ''}

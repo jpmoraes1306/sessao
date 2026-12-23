@@ -8,7 +8,7 @@ import * as avisos from '../avisos.js';
 import { grupoSocial, botaoRever, botaoFavorito, tocarExtra, montarReviews, montarCuriosidades } from './comum.js';
 import { simboloEscondido } from '../ovo.js';
 import { secaoComunidade } from './reviews.js';
-import { $, esc, nota, notaMinha, selo, blocoNota, ligarReguas, poster, elencoJunto, tile, linha, blocoNotas, blocoProvedores, erroFicha, toast, duracao, dataCurta, proximaTerca, dolares, hoje, corDe, IC } from '../ui.js';
+import { $, esc, nota, notaMinha, selo, blocoNota, ligarReguas, poster, elencoJunto, tile, linha, blocoNotas, blocoProvedores, botaoStremio, erroFicha, toast, duracao, dataCurta, proximaTerca, dolares, hoje, corDe, IC } from '../ui.js';
 import { img } from '../tmdb.js';
 
 export const classificacao = (c) => (c ? (c === 'L' ? 'Livre' : /^\d+$/.test(c) ? `${c} anos` : c) : '');
@@ -138,7 +138,7 @@ export async function abrir(el, id, ctx) {
       <div>${aindaNaoSaiu || haDias < 0 ? `Estreia no Brasil ${dataCurta(estreia)}.` : `Em cartaz desde ${dataCurta(estreia)}.`} Terça sugerida: <b>${dataCurta(terca)}</b>.</div>
       ${haDias < 0 && nuvem.usuario() ? `<div class="actions" style="margin-top:6px" id="aviso-estreia"><button class="btn small ${avisos.pediuAviso(f.id) ? 'on-seen' : ''}" data-acao="avisar-estreia">${avisos.pediuAviso(f.id) ? '✓ Aviso ligado para a estreia' : 'Avisar na estreia'}</button></div>` : ''}</div>` : ''}
     ${f.elenco.length || f.diretores.length ? `<section><h2>Elenco e direção <small>toque para ver os filmes</small></h2><div class="heads">${elencoJunto(f.diretores, 'Direção', f.elenco)}</div></section>` : ''}
-    <section><h2>Onde assistir <small>no Brasil</small></h2>${blocoProvedores(f.provedores)}</section>
+    <section><h2>Onde assistir <small>no Brasil</small></h2>${blocoProvedores(f.provedores)}${!f.data || f.data <= hoje() ? botaoStremio('filme', f.imdbId) : ''}</section>
     <section id="dinheiro">${dinheiro()}</section>
     <section id="premios" hidden></section>
     <section id="curiosidades" hidden></section>

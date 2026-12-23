@@ -208,6 +208,18 @@ export function blocoProvedores(bruto) {
     <p class="note">Só serviços disponíveis no Brasil. Fonte: JustWatch, via TMDB.</p>`;
 }
 
+const NO_IPHONE = /iPhone|iPad|iPod/.test(navigator.userAgent) || (/Macintosh/.test(navigator.userAgent) && navigator.maxTouchPoints > 1);
+/** Botão "Abrir no Stremio" (link oficial stremio:///detail/tipo/id/vídeo, com o código do IMDb). `ep` = { t, e } abre
+    direto no episódio; série sem `ep` abre na lista de episódios. No iPhone o link do aplicativo pode não responder,
+    por isso vai junto a opção do site. '' sem código do IMDb. */
+export function botaoStremio(tipo, imdbId, ep = null) {
+  if (!/^tt\d+$/.test(imdbId || '')) return '';
+  const t = tipo === 'serie' ? 'series' : 'movie';
+  const video = tipo !== 'serie' ? imdbId : ep ? `${imdbId}:${Number(ep.t)}:${Number(ep.e)}` : '';
+  const site = `https://web.stremio.com/#/detail/${t}/${imdbId}${video ? `/${encodeURIComponent(video)}` : ''}`;
+  return `<div class="actions stremio" style="align-items:center"><a class="btn small" href="stremio:///detail/${t}/${imdbId}/${video}">${IC.play}Abrir no Stremio</a>${NO_IPHONE ? `<a class="texto" href="${site}" target="_blank" rel="noopener">Abrir no site</a>` : ''}</div>`;
+}
+
 export function blocoReviews(lista) {
   return `<div class="facts">${lista.slice(0, 5).map((r) => `<div class="fact"><div class="who"><b>${esc(r.autor)}</b><span>${r.nota != null ? `<span class="selo">${notaMinha(r.nota)}</span> · ` : ''}${dataBR(r.data)}</span></div><div class="txt${r.texto.length > 380 ? ' clamp' : ''}">${esc(r.texto)}</div>${r.texto.length > 380 ? '<button class="mais" data-acao="abrir-texto">Ler mais</button>' : ''}</div>`).join('')}</div>`;
 }
@@ -269,6 +281,7 @@ export function perguntar({ titulo, texto, sim, nao }) {
 
 /* ícones (traço, mesmo estilo das abas) */
 export const IC = {
+  play: '<svg viewBox="0 0 24 24"><path d="M8 5.500v13l10.500-6.500z"/></svg>',
   olho: '<svg viewBox="0 0 24 24"><path d="M2 12s3.5-7 10-7 10 7 10 7-3.5 7-10 7S2 12 2 12z"/><circle cx="12" cy="12" r="3"/></svg>',
   coracao: '<svg viewBox="0 0 24 24"><path d="M12 20s-7-4.4-9-9a5 5 0 0 1 9-3 5 5 0 0 1 9 3c-2 4.6-9 9-9 9z"/></svg>',
   relogio: '<svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></svg>',
