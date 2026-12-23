@@ -108,9 +108,43 @@ export async function desligar(saindo = false) {
   await sub.unsubscribe();
 }
 
-/** Manda um aviso de teste para os seus aparelhos. Devolve quantos receberam. */
-export async function testar() {
-  return (await chamar('teste')).entregues ?? 0;
+/** Espera no máximo `ms`: no iPhone, algumas destas chamadas às vezes nunca respondem. */
+const ate = (promessa, ms = 12000) => {
+  let t;
+  return Promise.race([promessa, new Promise((_, erra) => { t = setTimeout(() => erra(new Error('demorou demais')), ms); })]).finally(() => clearTimeout(t));
+};
+
+/** Teste completo deste aparelho, etapa por etapa. `passo(texto, situacao)` recebe 'indo', 'ok' ou 'erro'.
+    Refaz a inscrição do zero: a antiga pode ter morrido no aparelho sem o servidor saber.
+    Devolve onde parou: 'permissao' | 'mostrar' | 'inscricao' | 'envio' | 'chegada' | '' (chegou). */
+export async function testar(passo) {
+  const etapa = async (nome, texto, fn, ms) => {
+    passo(texto, 'indo');
+    try { await ate(fn(), ms); passo(texto, 'ok'); return ''; } catch (erro) { console.warn('teste de aviso:', erro); passo(`${texto}: ${erro?.message || erro}`, 'erro'); return nome; }
+  };
+  const recusar = (m) => { throw new Error(m); };
+  let reg;
+  let chegou;
+  const chegada = new Promise((ok) => { chegou = ok; });
+  const ouvir = (e) => { if (String(e.data?.chegou || '').startsWith('teste:')) chegou(); };
+  navigator.serviceWorker.addEventListener('message', ouvir);
+  try {
+    return await etapa('permissao', 'Permissão do celular', async () => { if ((await Notification.requestPermission()) !== 'granted') recusar('negada'); }, 60000)
+      || await etapa('mostrar', 'Aviso 1, feito pelo próprio celular', async () => {
+        reg = await navigator.serviceWorker.ready;
+        await reg.showNotification('Sessão: aviso 1', { body: 'Este foi feito pelo próprio celular.', icon: 'icones/icon-192.png', tag: 'teste-local' });
+      })
+      || await etapa('inscricao', 'Inscrição nova', async () => {
+        const velha = await reg.pushManager.getSubscription();
+        if (velha) await velha.unsubscribe();
+        const problema = await ligar();
+        if (problema) recusar(problema);
+        const nova = await reg.pushManager.getSubscription();
+        if (velha && nova?.endpoint !== velha.endpoint) await nuvem.banco().from('push_inscricoes').delete().eq('endpoint', velha.endpoint);
+      }, 25000)
+      || await etapa('envio', 'Aviso 2, enviado pelo servidor', async () => { if (!(await chamar('teste')).entregues) recusar('ninguém recebeu'); }, 20000)
+      || await etapa('chegada', 'Aviso 2 chegou ao celular', () => chegada, 20000);
+  } finally { navigator.serviceWorker.removeEventListener('message', ouvir); }
 }
 
 /* ---------- "Avisar" numa estreia ---------- */

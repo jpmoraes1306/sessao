@@ -2,7 +2,7 @@
    - Arquivos do app: rede primeiro, cache como reserva (abre sem internet e nunca fica preso em versão velha).
    - Imagens do TMDB e fontes: cache primeiro.
    - APIs (TMDB, OMDb): passam direto; o cache delas é feito pelo próprio app (IndexedDB). */
-const VERSAO = 'v35';
+const VERSAO = 'v36';
 const CACHE_APP = `sessao-app-${VERSAO}`;
 const CACHE_IMG = 'sessao-img-v1';
 const CACHE_FONTE = 'sessao-fonte-v1';
@@ -77,6 +77,8 @@ self.addEventListener('fetch', (e) => {
 self.addEventListener('push', (e) => {
   let d = {};
   try { d = e.data.json(); } catch { d = { titulo: 'Sessão', corpo: e.data ? e.data.text() : '' }; }
+  // o teste do Perfil espera esta mensagem para saber que o aviso chegou ao aparelho
+  if (String(d.chave || '').startsWith('teste:')) e.waitUntil(self.clients.matchAll({ type: 'window', includeUncontrolled: true }).then((l) => l.forEach((j) => j.postMessage({ chegou: d.chave }))));
   e.waitUntil(self.registration.showNotification(d.titulo || 'Sessão', {
     body: d.corpo || '', icon: 'icones/icon-192.png', badge: 'icones/icon-192.png', tag: d.chave || undefined, data: { url: d.url || '' },
   }));

@@ -316,6 +316,30 @@ async function cartaoAvisos(el) {
     <p class="${e === 'ligado' ? 'ok' : ''}" style="${e === 'ligado' ? '' : 'color:var(--fg)'}">${texto}</p>${botoes ? `<div class="actions">${botoes}</div>` : ''}`;
 }
 
+/** Mostra o teste etapa por etapa, para dar para ver onde o aviso se perde. */
+async function testarAvisos(cartao) {
+  let ol = $('#teste-avisos', cartao);
+  if (!ol) { ol = document.createElement('div'); ol.id = 'teste-avisos'; cartao.append(ol); }
+  ol.innerHTML = '';
+  let linha;
+  const onde = await avisos.testar((texto, s) => {
+    if (s === 'indo') { linha = document.createElement('p'); ol.append(linha); }
+    linha.className = s === 'ok' ? 'ok' : '';
+    linha.textContent = `${{ indo: '…', ok: '✓', erro: '✕' }[s]} ${texto}`;
+  });
+  const fim = document.createElement('p');
+  fim.style.color = 'var(--fg)';
+  fim.textContent = {
+    '': 'Os dois avisos chegaram. Se nenhum apareceu na tela, o celular está escondendo: veja Ajustes → Notificações → Sessão, e o modo Foco.',
+    permissao: 'O celular não deixa o Sessão mandar avisos. Libere em Ajustes → Notificações → Sessão.',
+    mostrar: 'O celular não conseguiu mostrar nem o aviso dele mesmo. Feche o app por completo e teste de novo.',
+    inscricao: 'Não deu para inscrever este celular. Confira a internet e teste de novo.',
+    envio: 'A inscrição foi refeita, mas o envio falhou. Teste de novo em um minuto.',
+    chegada: 'O aviso 2 saiu do servidor, mas não chegou em 20 segundos. Espere um minuto e veja se ele aparece.',
+  }[onde];
+  ol.append(fim);
+}
+
 /** Cada tipo de aviso pode ser desligado; os nomes são os mesmos que o servidor usa. */
 const TIPOS_DE_AVISO = [
   ['Na hora', [['episodio', 'Episódio novo', 'Das séries que você acompanha'], ['comentario', 'Comentários', 'Nas reviews'], ['simbolo', 'Caça ao símbolo', 'Quando o outro acha primeiro'], ['nota', 'Falta a nota', 'O que você viu no Stremio']]],
@@ -474,7 +498,7 @@ function ligar(el) {
       cartaoTrakt(el);
     } else if (acao === 'aviso-teste') {
       b.disabled = true;
-      try { const n = await avisos.testar(); toast(n ? 'Aviso de teste enviado' : 'Nenhum aparelho recebeu. Desligue e ative de novo.'); } catch { toast('Não deu para mandar o teste'); }
+      await testarAvisos(b.closest('.card'));
       b.disabled = false;
     } else if (acao === 'dica') {
       b.outerHTML = `<p style="color:var(--fg)">${esc(ovo.dicaDeHoje())}</p>`;
