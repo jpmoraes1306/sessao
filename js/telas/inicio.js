@@ -8,6 +8,7 @@ import * as nuvem from '../nuvem.js';
 import * as social from '../social.js';
 import * as andamento from '../andamento.js';
 import * as avisos from '../avisos.js';
+import * as trakt from '../trakt.js';
 import { semChaves } from './comum.js';
 import { verPerfilDe } from './perfil.js';
 import { simboloEscondido } from '../ovo.js';
@@ -120,7 +121,24 @@ async function emAndamento(el) {
   desenharDestaque(el);
 }
 
+/* ---------- falta a nota: o que terminou (ou parou) no Stremio ---------- */
+let perguntas = [];
+async function faltaNota(el) {
+  const lista = await trakt.lembretes();
+  const s = $('#falta-nota', el);
+  if (!s) return;
+  perguntas = lista;
+  s.hidden = !lista.length;
+  s.innerHTML = lista.length ? `<h2>Falta a nota</h2><div class="list">${lista.map((l) => `
+    <div class="li fn"><a href="#/filme/${l.id}" aria-label="${esc(l.resumo.titulo || 'Filme')}">${poster({ ...l.resumo, tipo: 'filme', id: l.id }, { tam: 'w154' })}</a>
+      <div><a class="t" href="#/filme/${l.id}">${esc(l.resumo.titulo || 'Filme')}</a><div class="s">${l.motivo === 'terminou' ? 'Já está no seu Diário' : 'Você deu play. Terminou?'}</div>
+      <div class="actions">${l.motivo === 'terminou'
+    ? `<a class="btn small on-star" href="#/filme/${l.id}">Dar nota</a><button class="btn small" data-acao="fn-nao" data-id="${l.id}">Deixar sem nota</button>`
+    : `<button class="btn small on-seen" data-acao="fn-sim" data-id="${l.id}">Terminei</button><button class="btn small" data-acao="fn-nao" data-id="${l.id}">Ainda não</button>`}</div></div></div>`).join('')}</div>` : '';
+}
+
 export function atualizar(el) {
+  faltaNota(el).catch(() => {});
   emAndamento(el).catch(() => {});
   atividade(el).catch(() => {});
 }
@@ -179,6 +197,7 @@ export function render(el) {
   el.innerHTML = `
     <section id="destaque"><div class="slide skel"></div></section>
     <div class="caps" id="atalhos" role="group" aria-label="Ir para"></div>
+    <section id="falta-nota" hidden></section>
     <section id="atividade" hidden></section>
     <section id="em-andamento" hidden></section>
     <section id="s-estreias"><h2>Próximas estreias <small><a class="link" href="#/calendario/${hoje().slice(0, 7)}">Calendário</a></small></h2><div id="estreias">${esqueleto()}</div></section>
@@ -211,6 +230,15 @@ export function render(el) {
       el.querySelectorAll('[data-alta]').forEach((x) => x.setAttribute('aria-pressed', x.dataset.alta === altaTipo));
       $('#alta', el).innerHTML = esqueleto();
       carregarAlta();
+    } else if (b.dataset.acao === 'fn-sim' || b.dataset.acao === 'fn-nao') {
+      const l = perguntas.find((x) => x.id === Number(b.dataset.id));
+      if (!l) return;
+      b.disabled = true;
+      const sim = b.dataset.acao === 'fn-sim';
+      const deu = await (sim ? trakt.terminei(l) : trakt.responder(l.id)).catch(() => false);
+      if (!deu) { b.disabled = false; toast('Não deu para gravar. Confira a internet.'); return; }
+      if (sim) location.hash = `#/filme/${l.id}`; // já no Diário: abre a ficha para dar a nota
+      faltaNota(el).catch(() => {});
     } else if (b.dataset.acao === 'ver-ep') {
       e.preventDefault();
       b.disabled = true;

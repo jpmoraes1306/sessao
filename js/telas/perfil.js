@@ -9,6 +9,7 @@ import * as ovo from '../ovo.js';
 import { simboloEscondido } from '../ovo.js';
 import { chave, salvarChaves, MEUS_STREAMINGS, SERVICOS } from '../config.js';
 import * as avisos from '../avisos.js';
+import * as trakt from '../trakt.js';
 import { limpar as limparCache } from '../cache.js';
 import { $, esc, nota, notaMinha, selo, tile, poster, toast, corDe, hoje, folha } from '../ui.js';
 
@@ -218,6 +219,9 @@ function ajustes() {
   </section>
   ${u ? `<section><h2>Avisos neste aparelho</h2>
     <div class="card" id="cartao-avisos"><p>Episódio novo das séries que você acompanha e estreia marcada com "Avisar".</p><div class="skel txt"></div></div>
+  </section>
+  <section><h2>Stremio no Diário</h2>
+    <div class="card" id="cartao-trakt"><div class="skel txt"></div></div>
   </section>` : ''}
   ${streamings.length ? blocoStreamings : ''}
   <section><h2>Caça ao símbolo</h2>
@@ -311,6 +315,49 @@ async function cartaoAvisos(el) {
     <p class="${e === 'ligado' ? 'ok' : ''}" style="${e === 'ligado' ? '' : 'color:var(--fg)'}">${texto}</p>${botoes ? `<div class="actions">${botoes}</div>` : ''}`;
 }
 
+/** Cartão do Trakt: é por ele que o que termina no Stremio chega ao Diário. */
+let esperaTrakt = 0; // cada pedido de código tem a sua espera; um novo (ou sair da tela) encerra a anterior
+async function cartaoTrakt(el, aviso = '') {
+  const c = $('#cartao-trakt', el);
+  if (!c) return;
+  esperaTrakt++;
+  let e;
+  try {
+    e = await trakt.pedir('estado');
+    // o app foi fechado enquanto a pessoa confirmava no site do Trakt: termina a conexão agora
+    if (!e.ligado && e.codigo && (await trakt.pedir('confirmar')).situacao === 'ligado') e = await trakt.pedir('estado');
+  } catch { c.innerHTML = '<p>Não deu para conferir agora. Confira a internet.</p>'; return; }
+  const oque = '<p>O filme que você termina no Stremio entra sozinho no seu Diário, e o episódio fica marcado como visto. Se parar no meio, o app pergunta depois se terminou.</p>';
+  if (e.ligado) {
+    const quando = e.ultima ? new Date(e.ultima).toLocaleString('pt-BR', { timeZone: 'America/Sao_Paulo', day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' }) : '';
+    c.innerHTML = `${oque}<p class="ok">Conectado${quando ? `. Última conferida: ${quando}` : '. A primeira conferida sai em até 10 minutos'}.</p><div class="actions"><button class="btn small" data-acao="trakt-desligar">Desconectar</button></div>`;
+  } else if (!e.pronto) c.innerHTML = `${oque}<p>Ainda falta uma configuração no servidor.</p>`;
+  else {
+    c.innerHTML = `${oque}<p>Precisa do Trakt ligado no Stremio. ${nuvem.outro() ? `${esc(nuvem.outro().nome)} vê esses filmes na Atividade, como os que você marca à mão.` : ''}</p>
+      ${aviso || e.reconectar ? `<p class="ruim">${aviso || 'O Trakt pediu para conectar de novo.'}</p>` : ''}<div class="actions"><button class="btn small on-seen" data-acao="trakt-ligar">Conectar Trakt</button></div>`;
+  }
+}
+async function conectarTrakt(el) {
+  const c = $('#cartao-trakt', el);
+  const d = await trakt.pedir('ligar');
+  const minha = ++esperaTrakt;
+  const endereco = /^https:\/\/([\w-]+\.)*trakt\.tv\//.test(d.endereco) ? d.endereco : 'https://auth.trakt.tv/activate';
+  c.innerHTML = `<p>1. Copie o código. 2. Abra o Trakt e cole. 3. Volte para cá.</p><p class="codigo" translate="no">${esc(d.codigo)}</p>
+    <div class="actions"><button class="btn small" data-acao="trakt-copiar" data-codigo="${esc(d.codigo)}">Copiar código</button><a class="btn small on-seen" href="${esc(endereco)}" target="_blank" rel="noopener">Abrir o Trakt</a></div><p class="note">Esperando você confirmar lá.</p>`;
+  const fim = Date.now() + d.dura * 1000;
+  while (Date.now() < fim) {
+    await new Promise((r) => setTimeout(r, (d.intervalo + 1) * 1000));
+    if (minha !== esperaTrakt || !$('#cartao-trakt', el)) return;
+    if (document.visibilityState !== 'visible') continue; // está no site do Trakt: confere quando voltar
+    let r;
+    try { r = await trakt.pedir('confirmar'); } catch { continue; }
+    if (minha !== esperaTrakt) return;
+    if (r.situacao === 'ligado') { toast('Trakt conectado'); cartaoTrakt(el); return; }
+    if (r.situacao !== 'esperando') { cartaoTrakt(el, { negado: 'O pedido foi recusado no Trakt.', recusado: 'O Trakt não aceitou a configuração do app.' }[r.situacao] || 'O código venceu. Peça outro.'); return; }
+  }
+  cartaoTrakt(el, 'O código venceu. Peça outro.');
+}
+
 /** Reduz a imagem escolhida para um quadrado pequeno (recorte pelo centro), para caber no perfil. */
 async function reduzirFoto(arquivo, lado = 256) {
   const url = URL.createObjectURL(arquivo);
@@ -329,6 +376,7 @@ async function reduzirFoto(arquivo, lado = 256) {
 
 function ligar(el) {
   cartaoAvisos(el);
+  cartaoTrakt(el);
   const novaFoto = $('#nova-foto', el);
   if (novaFoto) {
     novaFoto.onchange = async () => {
@@ -390,6 +438,15 @@ function ligar(el) {
       await avisos.desligar();
       toast('Avisos desligados neste aparelho');
       cartaoAvisos(el);
+    } else if (acao === 'trakt-ligar') {
+      b.disabled = true;
+      try { await conectarTrakt(el); } catch { b.disabled = false; toast('O Trakt não respondeu. Tente de novo.'); }
+    } else if (acao === 'trakt-copiar') {
+      try { await navigator.clipboard.writeText(b.dataset.codigo); toast('Código copiado'); } catch { toast('Não deu para copiar. Digite o código.'); }
+    } else if (acao === 'trakt-desligar') {
+      b.disabled = true;
+      try { await trakt.pedir('desligar'); toast('Trakt desconectado'); } catch { toast('Não deu para desconectar agora'); }
+      cartaoTrakt(el);
     } else if (acao === 'aviso-teste') {
       b.disabled = true;
       try { const n = await avisos.testar(); toast(n ? 'Aviso de teste enviado' : 'Nenhum aparelho recebeu. Desligue e ative de novo.'); } catch { toast('Não deu para mandar o teste'); }

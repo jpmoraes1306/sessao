@@ -128,7 +128,8 @@ export const todos = () => { conferirDono(); return Object.values(d.titulos); };
     só tem a nota da última trocada; linha nova, no dia `data`, só quando não há nenhuma. Sem `data`, nunca cria. */
 async function notaNoDiario(b, chave, data, nota, primeira) {
   let busca = b.from('diario').select('id').match(chave);
-  if (primeira && chave.tipo === 'filme') busca = busca.gte('data', data);
+  // (a sessão que veio do Stremio sem nota também vale: é a mesma, mesmo que seja de ontem)
+  if (primeira && chave.tipo === 'filme') busca = busca.or(`data.gte.${data},and(origem.eq.trakt,nota.is.null)`);
   const ultima = await busca.order('data', { ascending: false }).order('id', { ascending: false }).limit(1);
   if (ultima.error) return ultima;
   if (ultima.data.length) return b.from('diario').update({ nota }).eq('id', ultima.data[0].id);
@@ -173,6 +174,11 @@ export function marcar(meta, mudanca) {
     }
     if (meta.tipo === 'filme' && antes.visto && mudanca.visto === false && antes.vistoEm === hoje()) {
       pedidos.push(naFilaDoDiario(k, () => b.from('diario').delete().match({ ...chave, data: hoje(), origem: 'app' })));
+    }
+    // desmarcou um filme que o Stremio acabou de pôr no Diário: a linha dele sai junto
+    if (meta.tipo === 'filme' && antes.visto && mudanca.visto === false) {
+      const ontem = new Date(Date.now() - 864e5).toLocaleDateString('sv-SE', { timeZone: 'America/Sao_Paulo' });
+      pedidos.push(naFilaDoDiario(k, () => b.from('diario').delete().match({ ...chave, origem: 'trakt' }).gte('data', ontem)));
     }
     return Promise.all(pedidos);
   });

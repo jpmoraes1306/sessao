@@ -651,3 +651,9 @@ body.fechado .toast{z-index:70}
 .entrada-c .btn{width:100%;padding:14px 16px;font-size:16px}
 .entrada-c .erro{margin:0;color:var(--rt);font-size:14px;background:color-mix(in srgb,var(--rt) 12%,transparent);border-radius:11px;padding:10px 12px}
 .entrada-c .texto{font-size:13px;margin-top:10px}
+
+/* Stremio no Diário: código do Trakt e filmes esperando nota */
+.card .codigo{font-size:28px;font-weight:800;letter-spacing:.14em;color:var(--fg);text-align:center}
+.li.fn{grid-template-columns:42px 1fr;align-items:start}
+.li.fn .t{color:inherit;text-decoration:none}
+.li.fn .actions{margin-top:8px}

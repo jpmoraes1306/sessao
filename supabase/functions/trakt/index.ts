@@ -235,7 +235,7 @@ async function pedido(acao: string, user: string) {
   const minha = () => banco.from("trakt_contas").select("*").eq("user_id", user);
   if (acao === "estado") {
     const c = (await ok(minha()))[0];
-    return json({ pronto: !!CLIENTE, ligado: !!c?.access_token, reconectar: c?.erro === "reconectar", ultima: c?.ultima_leitura || null });
+    return json({ pronto: !!CLIENTE, ligado: !!c?.access_token, reconectar: c?.erro === "reconectar", codigo: c?.codigo?.ate > Date.now(), ultima: c?.ultima_leitura || null });
   }
   if (!CLIENTE) return json({ erro: "falta configurar" }, 503);
   if (acao === "ligar") {
