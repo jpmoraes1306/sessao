@@ -219,6 +219,7 @@ function ajustes() {
   </section>
   ${u ? `<section><h2>Avisos neste aparelho</h2>
     <div class="card" id="cartao-avisos"><p>Episódio novo das séries que você acompanha e estreia marcada com "Avisar".</p><div class="skel txt"></div></div>
+    ${tiposDeAviso()}
   </section>
   <section><h2>Stremio no Diário</h2>
     <div class="card" id="cartao-trakt"><div class="skel txt"></div></div>
@@ -311,9 +312,23 @@ async function cartaoAvisos(el) {
   }[e];
   const botoes = { ligado: '<button class="btn small" data-acao="aviso-teste">Mandar um aviso de teste</button><button class="btn small" data-acao="avisos-desligar">Desligar</button>', desligado: '<button class="btn small on-seen" data-acao="avisos-ligar">Ativar avisos</button>' }[e] || '';
   if (!$('#cartao-avisos', el)) return;
-  c.innerHTML = `<p>Episódio novo das séries que você acompanha e estreia marcada com "Avisar". Chegam às 9h.</p>
+  c.innerHTML = `<p>Estreias, episódios, o que o outro viu e mais. Você escolhe os tipos logo abaixo.</p>
     <p class="${e === 'ligado' ? 'ok' : ''}" style="${e === 'ligado' ? '' : 'color:var(--fg)'}">${texto}</p>${botoes ? `<div class="actions">${botoes}</div>` : ''}`;
 }
+
+/** Cada tipo de aviso pode ser desligado; os nomes são os mesmos que o servidor usa. */
+const TIPOS_DE_AVISO = [
+  ['Na hora', [['episodio', 'Episódio novo', 'Das séries que você acompanha'], ['comentario', 'Comentários', 'Nas reviews'], ['simbolo', 'Caça ao símbolo', 'Quando o outro acha primeiro'], ['nota', 'Falta a nota', 'O que você viu no Stremio']]],
+  ['No máximo 2 por dia', [
+    ['estreia', 'Estreias', 'Do seu Quero ver, na véspera ou no dia'], ['streaming', 'Chegou no streaming', 'Filme do Quero ver que entrou num serviço'],
+    ['viu', 'O outro viu um filme', 'Com a nota dele e a sua'], ['discordia', 'Discórdia', 'Quando as notas ficam muito longe'], ['juntos', 'Queremos ver juntos', 'Quando entra um título na lista'],
+    ['terca', 'Véspera da terça', 'O que está em cartaz e interessa a vocês'], ['sexta', 'Sexta à noite', 'Um filme que cabe na noite'], ['jogo', 'Jogo do dia', 'O outro já jogou, e falta você'],
+    ['temporada', 'Temporada nova', 'Quando a série ganha data para voltar'], ['parada', 'Série parada', 'Três semanas sem ver'],
+    ['nestedia', 'Neste dia', 'O que você via um ano atrás'], ['enigma', 'Charada', 'Sobre o filme do dia, às quartas'], ['mes', 'Resumo do mês', 'No dia 1º'],
+  ]],
+];
+const tiposDeAviso = () => `<details class="avancado"><summary><span>Escolher os avisos<small>Valem para todos os seus aparelhos. Nada chega de madrugada.</small></span><svg class="vai" viewBox="0 0 24 24" aria-hidden="true"><path d="M6 9l6 6 6-6"/></svg></summary>
+  ${TIPOS_DE_AVISO.map(([grupo, l]) => `<section><h2>${grupo}</h2><div class="grupo">${l.map(([id, n, s]) => { const on = nuvem.avisoLigado(id); return `<button class="lin" data-aviso="${id}" role="switch" aria-checked="${on}"><span class="n">${n}<small>${s}</small></span><span class="chave${on ? ' on' : ''}"></span></button>`; }).join('')}</div></section>`).join('')}</details>`;
 
 /** Cartão do Trakt: é por ele que o que termina no Stremio chega ao Diário. */
 let esperaTrakt = 0; // cada pedido de código tem a sua espera; um novo (ou sair da tela) encerra a anterior
@@ -407,6 +422,16 @@ function ligar(el) {
   el.onclick = async (e) => {
     const barra = e.target.closest('[data-graf]');
     if (barra) { if (grafico) abrirGrafico(barra.dataset.graf, barra.dataset.v); return; }
+    const tipo = e.target.closest('button[data-aviso]');
+    if (tipo) {
+      tipo.disabled = true;
+      if (!(await nuvem.alternarAviso(tipo.dataset.aviso).catch(() => false))) toast('Não deu para gravar');
+      const on = nuvem.avisoLigado(tipo.dataset.aviso);
+      tipo.disabled = false;
+      tipo.setAttribute('aria-checked', on);
+      tipo.querySelector('.chave').classList.toggle('on', on);
+      return;
+    }
     const st = e.target.closest('button[data-streaming]');
     if (st) {
       const ok = await nuvem.alternarStreaming(st.dataset.streaming);

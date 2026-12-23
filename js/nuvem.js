@@ -119,6 +119,18 @@ export async function alternarStreaming(nome) {
   return !error;
 }
 
+/** O tipo de aviso está ligado para quem está logado? (vale para todos os aparelhos da pessoa) */
+export const avisoLigado = (tipo) => !(perfil?.avisos_desligados || []).includes(tipo);
+/** Liga ou desliga um tipo de aviso. Devolve false se não deu para gravar (e nada muda). */
+export async function alternarAviso(tipo) {
+  if (!perfil || !cliente) return false;
+  const antes = perfil.avisos_desligados || [];
+  const depois = antes.includes(tipo) ? antes.filter((x) => x !== tipo) : [...antes, tipo];
+  const { error } = await cliente.from('perfis').update({ avisos_desligados: depois }).eq('id', sessao.user.id);
+  if (!error) perfil.avisos_desligados = depois;
+  return !error;
+}
+
 /** A foto atual foi escolhida no app (e não veio do Google)? */
 export const fotoEscolhida = () => Boolean(perfil?.foto?.startsWith('data:'));
 /** Troca a foto de perfil: recebe a imagem já reduzida (data URL) ou null para voltar à do Google.

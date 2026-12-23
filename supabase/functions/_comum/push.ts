@@ -2,12 +2,17 @@
 // Pede entrega na hora (urgência alta), tenta de novo se o serviço falhar e anota o resultado em avisos_entregas.
 import * as webpush from "jsr:@negrel/webpush@0.5.0";
 
-export type Aviso = { chave: string; titulo: string; corpo: string; url: string };
+/** `tipo` é o que a pessoa pode desligar no Perfil (perfis.avisos_desligados); sem tipo, sai sempre. */
+export type Aviso = { tipo?: string; chave: string; titulo: string; corpo: string; url: string };
 const TENTATIVAS = 3;
 
 /** Manda um aviso para todos os aparelhos de uma pessoa. Devolve quantos serviços de push aceitaram. */
 // deno-lint-ignore no-explicit-any
 export async function enviarPara(banco: any, servidor: webpush.ApplicationServer, userId: string, aviso: Aviso): Promise<number> {
+  if (aviso.tipo) {
+    const { data: p } = await banco.from("perfis").select("avisos_desligados").eq("id", userId).maybeSingle();
+    if (p?.avisos_desligados?.includes(aviso.tipo)) return 0;
+  }
   const { data: aparelhos, error } = await banco.from("push_inscricoes").select("endpoint, chaves").eq("user_id", userId);
   if (error) throw new Error(`aparelhos: ${error.message}`);
   const anotar = (servico: string, situacao: string) =>

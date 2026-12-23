@@ -194,8 +194,8 @@ async function avisar() {
     await ok(banco.from("lembretes_nota").update({ avisado_em: iso(Date.now()) }).match({ user_id: l.user_id, tmdb_id: l.tmdb_id })); // antes do envio: sai uma vez só
     const nome = (await ok(banco.from("cache_titulos").select("resumo").eq("tipo", "filme").eq("tmdb_id", l.tmdb_id)))[0]?.resumo?.titulo || "o filme";
     const aviso = l.motivo === "terminou"
-      ? { chave: `nota:${l.tmdb_id}`, titulo: nome, corpo: "Já está no seu Diário. Que nota?", url: `#/filme/${l.tmdb_id}` }
-      : { chave: `nota:${l.tmdb_id}`, titulo: nome, corpo: "Terminou? Que nota?", url: "#/inicio" };
+      ? { tipo: "nota", chave: `nota:${l.tmdb_id}`, titulo: nome, corpo: "Já está no seu Diário. Que nota?", url: `#/filme/${l.tmdb_id}` }
+      : { tipo: "nota", chave: `nota:${l.tmdb_id}`, titulo: nome, corpo: "Terminou? Que nota?", url: "#/inicio" };
     entregues += await enviarPara(banco, servidor, l.user_id, aviso);
   }
   return entregues;

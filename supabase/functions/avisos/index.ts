@@ -6,16 +6,27 @@
 //   diario  -> avisos do dia: episódio novo e estreia marcada com "Avisar"
 //   achou   -> quem está logado achou o símbolo escondido da rodada: avisa o outro, se ele ainda não achou
 //   comentou-> quem está logado acabou de comentar uma review: avisa o outro (corpo: tipo e tmdb_id do título)
-// "semanal" e "diario" só rodam com o segredo dos agendamentos (pg_cron), guardado no banco.
+//   ideias  -> a cada 30 minutos: novidades com limite por dia (regras em ideias.ts)
+// "semanal", "diario" e "ideias" só rodam com o segredo dos agendamentos (pg_cron), guardado no banco.
 // As chaves do push são geradas aqui na primeira vez e ficam na tabela config_servidor.
 import { createClient } from "jsr:@supabase/supabase-js@2";
 import * as webpush from "jsr:@negrel/webpush@0.5.0";
 import { type Aviso, enviarPara } from "../_comum/push.ts";
+import { deMadrugada, ideias } from "./ideias.ts";
 
 const URL_PROJETO = Deno.env.get("SUPABASE_URL")!;
 const banco = createClient(URL_PROJETO, Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!);
 
-const enviar = (servidor: webpush.ApplicationServer, userId: string, aviso: Aviso) => enviarPara(banco, servidor, userId, aviso);
+/** Comentário e símbolo feitos de madrugada esperam na fila (prioridade 0, fora do limite) e saem às 9h. */
+async function enviar(servidor: webpush.ApplicationServer, userId: string, aviso: Aviso) {
+  if (!deMadrugada() || !["comentario", "simbolo"].includes(aviso.tipo || "")) return enviarPara(banco, servidor, userId, aviso);
+  const { error } = await banco.from("avisos_fila").upsert({
+    user_id: userId, tipo: aviso.tipo, chave: `${aviso.chave}:${userId}`, titulo: aviso.titulo, corpo: aviso.corpo, url: aviso.url,
+    prioridade: 0, vale_ate: new Date(Date.now() + 12 * 36e5).toISOString(),
+  }, { onConflict: "chave", ignoreDuplicates: true });
+  if (error) throw new Error(`fila: ${error.message}`);
+  return 0;
+}
 
 const cors = {
   "Access-Control-Allow-Origin": "*",
@@ -104,7 +115,7 @@ async function diario() {
   for (const e of eps || []) {
     for (const s of (segue || []).filter((x) => x.serie_id === e.serie_id)) {
       fila.push({ userId: s.user_id, aviso: {
-        chave: `ep:${e.serie_id}:${e.temporada}:${e.episodio}:${s.user_id}`,
+        tipo: "episodio", chave: `ep:${e.serie_id}:${e.temporada}:${e.episodio}:${s.user_id}`,
         titulo: `Episódio novo: ${e.serie}`,
         corpo: `S${dois(e.temporada)} E${dois(e.episodio)}${e.nome ? ` · ${e.nome}` : ""} sai hoje.`,
         url: `#/serie/${e.serie_id}`,
@@ -113,7 +124,7 @@ async function diario() {
   }
   for (const x of estreias || []) {
     fila.push({ userId: x.user_id, aviso: {
-      chave: `estreia:${x.tmdb_id}:${x.user_id}`, titulo: `Estreia hoje: ${x.titulo}`,
+      tipo: "estreia", chave: `estreia:${x.tmdb_id}:${x.user_id}`, titulo: `Estreia hoje: ${x.titulo}`,
       corpo: "Chegou aos cinemas do Brasil.", url: `#/filme/${x.tmdb_id}`,
     } });
   }
@@ -168,7 +179,7 @@ Deno.serve(async (req) => {
       let entregues = 0;
       for (const p of (perfis || []).filter((x) => x.id !== user.id && !(achados || []).some((a) => a.user_id === x.id))) {
         entregues += await enviar(servidor, p.id, {
-          chave: `ovo:${hoje}:${user.id}`, titulo: "Sessão", corpo: `${nome} achou o símbolo escondido da vez. Falta você.`, url: "#/perfil",
+          tipo: "simbolo", chave: `ovo:${hoje}:${user.id}`, titulo: "Sessão", corpo: `${nome} achou o símbolo escondido da vez. Falta você.`, url: "#/perfil",
         });
       }
       return json({ entregues });
@@ -198,16 +209,23 @@ Deno.serve(async (req) => {
       let entregues = 0;
       for (const p of (perfis || []).filter((x) => x.id !== user.id)) {
         entregues += await enviar(servidor, p.id, {
-          chave: `com:${comentario.id}`, titulo: "Sessão",
+          tipo: "comentario", chave: `com:${comentario.id}`, titulo: "Sessão",
           corpo: `${nome} comentou ${comentario.autor_id === p.id ? "a sua review" : "na review"} de ${nomeDoTitulo}.`, url: `#/${tipo}/${tmdbId}`,
         });
       }
       return json({ entregues });
     }
 
-    if (acao === "semanal" || acao === "diario") {
+    if (acao === "semanal" || acao === "diario" || acao === "ideias") {
       const segredo = await config("segredo_cron");
       if (!segredo || req.headers.get("x-sessao-segredo") !== segredo) return json({ erro: "não autorizado" }, 401);
+      if (acao === "ideias") {
+        let servidor: webpush.ApplicationServer | null = null;
+        return json(await ideias(banco, async (userId, aviso) => {
+          servidor ??= await webpush.ApplicationServer.new({ contactInformation: URL_PROJETO, vapidKeys: await chavesVapid() });
+          return enviar(servidor, userId, aviso);
+        }));
+      }
       return json(acao === "semanal" ? await semanal() : await diario());
     }
 
