@@ -4,6 +4,7 @@
 import * as nuvem from './nuvem.js';
 
 export const suportado = () => 'serviceWorker' in navigator && 'PushManager' in window && 'Notification' in window;
+const QUIS = 'sessao:avisos'; // '1': a pessoa ativou os avisos neste aparelho; '0': desligou, ou dispensou o convite
 const RECUSADO = '42501'; // o banco recusou a gravação: a linha existe e é de outra conta
 
 const chamar = async (acao) => {
@@ -65,14 +66,42 @@ export async function ligar() {
       sub = await inscrever();
       ({ error } = await guardar(sub));
     }
-    return error ? 'Não deu para guardar a inscrição.' : '';
+    if (error) return 'Não deu para guardar a inscrição.';
+    lembrarQue('1');
+    conferido = null;
+    return '';
   } catch (erro) {
     console.warn('avisos:', erro);
     return 'Não deu para ativar os avisos agora.';
   }
 }
 
-export async function desligar() {
+const lembrarQue = (v) => { try { localStorage.setItem(QUIS, v); } catch { /* sem espaço */ } };
+const quis = () => { try { return localStorage.getItem(QUIS); } catch { return null; } };
+/** "Agora não" no convite do Início. */
+export const dispensar = () => { lembrarQue('0'); conferido = null; };
+
+/** Ao abrir o app: o celular às vezes troca ou perde a inscrição sozinho, e os avisos parariam sem ninguém saber.
+    Confere, grava de novo e refaz se sumiu. Devolve true se vale convidar a pessoa a ativar neste aparelho. */
+let conferido = null; // { quando, res }: o Início se redesenha várias vezes seguidas, e uma conferida a cada 10 minutos basta
+export function conferir() {
+  if (!nuvem.usuario()) return Promise.resolve(false);
+  if (!conferido || Date.now() - conferido.quando > 6e5) conferido = { quando: Date.now(), res: conferirAgora() };
+  return conferido.res;
+}
+async function conferirAgora() {
+  if (!nuvem.usuario() || !suportado()) return false;
+  const e = await estado();
+  if (e === 'ligado') { if (quis() !== '1') lembrarQue('1'); return false; }
+  if (e !== 'desligado') return false;
+  if (quis() === '1' && Notification.permission === 'granted') return (await ligar()) !== '';
+  return quis() !== '0';
+}
+
+/** `saindo`: a pessoa saiu da conta; quem entrar depois é convidado de novo. */
+export async function desligar(saindo = false) {
+  lembrarQue(saindo ? '' : '0');
+  conferido = null;
   const sub = await inscricao();
   if (!sub) return;
   await nuvem.banco()?.from('push_inscricoes').delete().eq('endpoint', sub.endpoint);

@@ -137,7 +137,18 @@ async function faltaNota(el) {
     : `<button class="btn small on-seen" data-acao="fn-sim" data-id="${l.id}">Terminei</button><button class="btn small" data-acao="fn-nao" data-id="${l.id}">Ainda não</button>`}</div></div></div>`).join('')}</div>` : '';
 }
 
+/** Este aparelho não recebe avisos (cada celular tem de ser ativado uma vez): convida, até a pessoa ativar ou dispensar. */
+async function conviteAvisos(el) {
+  const convidar = await avisos.conferir();
+  const s = $('#convite-avisos', el);
+  if (!s) return;
+  s.hidden = !convidar;
+  s.innerHTML = convidar ? `<div class="card"><p>Os avisos estão desligados neste aparelho. Cada celular precisa ser ativado uma vez.</p>
+    <div class="actions"><button class="btn small on-seen" data-acao="avisos-ligar">Ativar avisos</button><button class="btn small" data-acao="avisos-nao">Agora não</button></div></div>` : '';
+}
+
 export function atualizar(el) {
+  conviteAvisos(el).catch(() => {});
   faltaNota(el).catch(() => {});
   emAndamento(el).catch(() => {});
   atividade(el).catch(() => {});
@@ -197,6 +208,7 @@ export function render(el) {
   el.innerHTML = `
     <section id="destaque"><div class="slide skel"></div></section>
     <div class="caps" id="atalhos" role="group" aria-label="Ir para"></div>
+    <section id="convite-avisos" hidden></section>
     <section id="falta-nota" hidden></section>
     <section id="atividade" hidden></section>
     <section id="em-andamento" hidden></section>
@@ -230,6 +242,16 @@ export function render(el) {
       el.querySelectorAll('[data-alta]').forEach((x) => x.setAttribute('aria-pressed', x.dataset.alta === altaTipo));
       $('#alta', el).innerHTML = esqueleto();
       carregarAlta();
+    } else if (b.dataset.acao === 'avisos-ligar') {
+      b.disabled = true;
+      const problema = await avisos.ligar();
+      toast(problema || 'Avisos ligados neste aparelho');
+      b.disabled = false;
+      if (!problema) $('#convite-avisos', el).hidden = true;
+    } else if (b.dataset.acao === 'avisos-nao') {
+      avisos.dispensar();
+      $('#convite-avisos', el).hidden = true;
+      toast('Dá para ativar depois no Perfil');
     } else if (b.dataset.acao === 'fn-sim' || b.dataset.acao === 'fn-nao') {
       const l = perguntas.find((x) => x.id === Number(b.dataset.id));
       if (!l) return;

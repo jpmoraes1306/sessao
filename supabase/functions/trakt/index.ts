@@ -3,6 +3,7 @@
 //   rotina -> a cada 10 minutos (pg_cron, com o segredo): o que terminou entra no Diário; o que parou vira pergunta.
 import { createClient } from "jsr:@supabase/supabase-js@2";
 import * as webpush from "jsr:@negrel/webpush@0.5.0";
+import { enviarPara } from "../_comum/push.ts";
 
 const URL_PROJETO = Deno.env.get("SUPABASE_URL")!;
 const banco = createClient(URL_PROJETO, Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!);
@@ -195,15 +196,7 @@ async function avisar() {
     const aviso = l.motivo === "terminou"
       ? { chave: `nota:${l.tmdb_id}`, titulo: nome, corpo: "Já está no seu Diário. Que nota?", url: `#/filme/${l.tmdb_id}` }
       : { chave: `nota:${l.tmdb_id}`, titulo: nome, corpo: "Terminou? Que nota?", url: "#/inicio" };
-    for (const a of await ok(banco.from("push_inscricoes").select("endpoint, chaves").eq("user_id", l.user_id))) {
-      try {
-        await servidor.subscribe({ endpoint: a.endpoint, keys: a.chaves }).pushTextMessage(JSON.stringify(aviso), { ttl: 86400 });
-        entregues++;
-      } catch (erro) {
-        if (erro instanceof webpush.PushMessageError && (erro.isGone() || [404, 410].includes(erro.response.status))) await banco.from("push_inscricoes").delete().eq("endpoint", a.endpoint);
-        else console.error("push falhou:", String(erro));
-      }
-    }
+    entregues += await enviarPara(banco, servidor, l.user_id, aviso);
   }
   return entregues;
 }

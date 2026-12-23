@@ -426,7 +426,7 @@ function ligar(el) {
       toast((await nuvem.salvarFoto(null)) ? 'Voltou para a foto do Google' : 'Não deu para gravar');
     } else if (acao === 'sair') {
       // os avisos são de quem está logado: ao sair, este aparelho deixa de recebê-los (e não fica preso à conta anterior)
-      await avisos.desligar().catch(() => {});
+      await avisos.desligar(true).catch(() => {});
       await nuvem.sair();
       toast('Você saiu');
     } else if (acao === 'avisos-ligar') {
