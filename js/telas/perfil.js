@@ -10,6 +10,7 @@ import { simboloEscondido } from '../ovo.js';
 import { chave, salvarChaves, MEUS_STREAMINGS, SERVICOS, VERSAO_APP } from '../config.js';
 import * as avisos from '../avisos.js';
 import * as trakt from '../trakt.js';
+import { ativarAvisos } from './comum.js';
 import { limpar as limparCache } from '../cache.js';
 import { $, esc, nota, notaMinha, selo, tile, poster, toast, corDe, hoje, folha } from '../ui.js';
 
@@ -480,10 +481,7 @@ function ligar(el) {
       await nuvem.sair();
       toast('Você saiu');
     } else if (acao === 'avisos-ligar') {
-      b.disabled = true;
-      const problema = await avisos.ligar();
-      toast(problema || 'Avisos ligados neste aparelho');
-      cartaoAvisos(el);
+      if ((await ativarAvisos(b)) || (await avisos.estado()) === 'bloqueado') cartaoAvisos(el);
     } else if (acao === 'avisos-desligar') {
       await avisos.desligar();
       toast('Avisos desligados neste aparelho');

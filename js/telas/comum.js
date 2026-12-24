@@ -4,6 +4,7 @@ import * as nuvem from '../nuvem.js';
 import * as dados from '../dados.js';
 import * as social from '../social.js';
 import * as curiosidades from '../curiosidades.js';
+import * as avisos from '../avisos.js';
 import { $, esc, nota, notaMinha, dataBR, toast, perguntar, corDe, hoje, IC } from '../ui.js';
 
 const avatar = (p) => {
@@ -230,4 +231,31 @@ export function semChaves(el) {
     e.currentTarget.disabled = true;
     try { await nuvem.entrar(); } catch { e.target.disabled = false; toast('Não deu para abrir o login'); }
   };
+}
+
+/** Botão "Ativar avisos" (Início e Perfil). Se o celular não mostrar a pergunta da permissão, explica como liberar,
+    e a ativação termina sozinha quando a pessoa libera e volta. Devolve true se ativou. */
+let tentativa = 0; // tocar de novo começa outra tentativa: só a última fala com a pessoa
+export async function ativarAvisos(b) {
+  const minha = ++tentativa;
+  const cartao = b.closest('.card');
+  const samsung = /SamsungBrowser/i.test(navigator.userAgent);
+  b.disabled = true;
+  const problema = await avisos.ligar(undefined, () => {
+    if (minha !== tentativa || !b.isConnected) return;
+    b.disabled = false;
+    b.textContent = 'Tentar de novo';
+    if ($('.ajuda-avisos', cartao)) return;
+    const d = document.createElement('div');
+    d.className = 'ajuda-avisos';
+    d.innerHTML = `<p style="color:var(--fg)">O celular não mostrou a pergunta para permitir avisos. Dá para liberar nos ajustes:</p>
+      <ol><li>Na tela de início, segure o ícone do Sessão e toque em ⓘ (informações do app). Abra Notificações e ligue.</li>
+      ${samsung ? '<li>Faça o mesmo com o app Samsung Internet.</li><li>No Samsung Internet, abra o menu, Configurações, e procure Notificações. Deixe este site permitido.</li>' : '<li>Faça o mesmo com o navegador que instalou o Sessão.</li>'}
+      <li>Volte aqui e toque em Tentar de novo.</li></ol>`;
+    cartao.append(d);
+  });
+  if (minha !== tentativa) return false;
+  b.disabled = false;
+  toast(problema || 'Avisos ligados neste aparelho');
+  return !problema;
 }

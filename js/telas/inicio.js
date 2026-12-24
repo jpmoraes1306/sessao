@@ -9,7 +9,7 @@ import * as social from '../social.js';
 import * as andamento from '../andamento.js';
 import * as avisos from '../avisos.js';
 import * as trakt from '../trakt.js';
-import { semChaves } from './comum.js';
+import { semChaves, ativarAvisos } from './comum.js';
 import { verPerfilDe } from './perfil.js';
 import { simboloEscondido } from '../ovo.js';
 import { $, esc, nota, notaMinha, tile, poster, link, dataCurta, contagem, proximaTerca, duracao, hoje, toast, corDe, IC } from '../ui.js';
@@ -243,11 +243,7 @@ export function render(el) {
       $('#alta', el).innerHTML = esqueleto();
       carregarAlta();
     } else if (b.dataset.acao === 'avisos-ligar') {
-      b.disabled = true;
-      const problema = await avisos.ligar();
-      toast(problema || 'Avisos ligados neste aparelho');
-      b.disabled = false;
-      if (!problema) $('#convite-avisos', el).hidden = true;
+      if (await ativarAvisos(b)) $('#convite-avisos', el).hidden = true;
     } else if (b.dataset.acao === 'avisos-nao') {
       avisos.dispensar();
       $('#convite-avisos', el).hidden = true;

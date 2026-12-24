@@ -64,13 +64,31 @@ export async function estado() {
   } catch { return 'desligado'; }
 }
 
+/** Pede a permissão ao celular. No Samsung a pergunta às vezes nunca aparece e o pedido fica sem resposta para sempre:
+    depois de 5 segundos chama `aoTravar` (para a tela explicar como liberar) e segue conferindo por 3 minutos,
+    assim a ativação continua sozinha quando a pessoa libera nos ajustes e volta. */
+function pedirPermissao(aoTravar) {
+  return new Promise((ok) => {
+    let olhar; let ajuda; let limite;
+    const fim = (v) => { clearInterval(olhar); clearTimeout(ajuda); clearTimeout(limite); ok(v); };
+    olhar = setInterval(() => { if (Notification.permission !== 'default') fim(Notification.permission); }, 500);
+    ajuda = setTimeout(() => aoTravar?.(), 5000);
+    limite = setTimeout(() => fim('sem-resposta'), 180000);
+    Promise.resolve(Notification.requestPermission()).then(fim, () => fim('default'));
+  });
+}
+
 /** Pede a permissão, inscreve o aparelho e guarda a inscrição na conta. Devolve '' ou o texto do problema.
     No iPhone, pedir a permissão sem um toque da pessoa volta como negada mesmo quando ela já foi dada:
     só pede se ainda falta. `permitido`: quem chama acabou de receber o sim. */
-export async function ligar(permitido = suportado() && Notification.permission === 'granted') {
+export async function ligar(permitido = suportado() && Notification.permission === 'granted', aoTravar = null) {
   if (!suportado()) return 'Este navegador não recebe avisos.';
   if (!nuvem.usuario()) return 'Entre na sua conta primeiro.';
-  if (!permitido && (await Notification.requestPermission()) !== 'granted') return 'A permissão de avisos foi negada.';
+  if (!permitido) {
+    const resposta = await pedirPermissao(aoTravar);
+    if (resposta === 'sem-resposta') return 'O celular não respondeu ao pedido de permissão.';
+    if (resposta !== 'granted') return 'A permissão de avisos foi negada.';
+  }
   try {
     const { chave } = await chamar('vapid');
     const reg = await navigator.serviceWorker.ready;
