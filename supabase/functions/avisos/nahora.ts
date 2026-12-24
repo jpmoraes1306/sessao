@@ -1,4 +1,4 @@
-// O que o outro acabou de fazer: comentário, filme visto, notas muito diferentes e título novo na lista dos dois.
+// O que o outro acabou de fazer: comentário, review, filme visto, notas muito diferentes e título novo na lista dos dois.
 // Roda a cada 5 minutos e avisa logo, fora do limite diário (que vale para as sugestões de ideias.ts).
 // O comentário também sai na hora, pedido pelo app de quem comentou; aqui é a garantia, se aquele pedido se perder.
 // Lê só o que é recente: a rotina roda muitas vezes por dia.
@@ -15,11 +15,16 @@ const SEM_NOTA = 15 * MIN; // tempo para ela dar a nota, se for dar
 const ATRAS = 24 * HORA; // o que passou da madrugada, ou de uma falha, ainda sai
 const FOLGA = 30 * MIN; // entre dois avisos de "viu": quem marca vários filmes seguidos vira um aviso só
 
+const trecho = (texto: any) => {
+  const t = String(texto || "").replace(/\s+/g, " ").trim();
+  return t.length > 90 ? `${t.slice(0, 89).trimEnd()}…` : t;
+};
+
 /** Texto do aviso de um comentário para `para`. */
 export function textoDoComentario(c: Obj, nome: string, para: string, titulo: string) {
   const onde = c.autor_id === para ? `comentou a sua review de ${titulo}` : c.autor_id === c.user_id ? `respondeu na review de ${titulo}` : `comentou na review de ${titulo}`;
-  const t = String(c.texto || "").replace(/\s+/g, " ").trim();
-  return `${nome} ${onde}${t ? `: "${t.length > 90 ? `${t.slice(0, 89).trimEnd()}…` : t}"` : "."}`;
+  const t = trecho(c.texto);
+  return `${nome} ${onde}${t ? `: "${t}"` : "."}`;
 }
 
 export async function naHora(banco: any, enviar: Enviar) {
@@ -62,6 +67,25 @@ export async function naHora(banco: any, enviar: Enviar) {
     }
   });
 
+  // review nova: leva a nota e o começo do texto, e toma o lugar do "viu" desse filme
+  const comReview = new Set<string>();
+  await regra("review", async () => {
+    const linhas = await ok(banco.from("avaliacoes").select("user_id, tipo, tmdb_id, nota, review, spoiler, atualizado_em").not("review", "is", null).gte("review_em", inicio).order("review_em"));
+    const escritas = linhas.filter((a: Obj) => trecho(a.review) && outroDe(a.user_id));
+    for (const a of escritas) comReview.add(`${a.user_id}:${a.tipo}:${a.tmdb_id}`);
+    const chaveDe = (a: Obj) => `review:${a.user_id}:${a.tipo}:${a.tmdb_id}`;
+    const ja = await jaSairam(escritas.map(chaveDe));
+    const novas = escritas.filter((a: Obj) => !ja.has(chaveDe(a)) && Date.parse(a.atualizado_em) <= agora - COM_NOTA);
+    for (const a of novas) {
+      if (!(await reservar(chaveDe(a))) || novas.length > 5) continue; // muitas de uma vez é importação: não vira enxurrada
+      const p = outroDe(a.user_id);
+      const minha = (await ok(banco.from("avaliacoes").select("nota").eq("user_id", p.id).eq("tipo", a.tipo).eq("tmdb_id", a.tmdb_id)))[0]?.nota;
+      const nome = nomeDe(a.user_id);
+      const fez = a.nota != null ? `${nome} deu ${num(a.nota)}${minha != null ? `, você deu ${num(minha)}` : ""}` : `${nome} escreveu uma review`;
+      enviados += await enviar(p.id, { tipo: "comentario", chave: chaveDe(a), titulo: await tituloDe(a.tipo, a.tmdb_id), corpo: a.spoiler ? `${fez}. A review tem spoiler.` : `${fez}: "${trecho(a.review)}"`, url: `#/${a.tipo}/${a.tmdb_id}` });
+    }
+  });
+
   await regra("viu", async () => {
     const [diario, mexidas] = await Promise.all([
       ok(banco.from("diario").select("id, user_id, tmdb_id, nota, revisto, criado_em").eq("tipo", "filme").neq("origem", "letterboxd").gte("criado_em", inicio).order("id")),
@@ -90,7 +114,7 @@ export async function naHora(banco: any, enviar: Enviar) {
     for (const p of perfis) {
       const o = outroDe(p.id);
       if (!o) continue;
-      const prontos = diario.filter((l: Obj) => l.user_id === o.id && !longe(l.tmdb_id) && parou(o.id, l.tmdb_id) && Date.parse(l.criado_em) <= agora - (l.nota != null ? COM_NOTA : SEM_NOTA));
+      const prontos = diario.filter((l: Obj) => l.user_id === o.id && !longe(l.tmdb_id) && !comReview.has(`${o.id}:filme:${l.tmdb_id}`) && parou(o.id, l.tmdb_id) && Date.parse(l.criado_em) <= agora - (l.nota != null ? COM_NOTA : SEM_NOTA));
       const ja = await jaSairam(prontos.map((l: Obj) => `viu:${l.id}:${p.id}`));
       const novos = prontos.filter((l: Obj) => !ja.has(`viu:${l.id}:${p.id}`));
       if (!novos.length) continue;

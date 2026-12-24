@@ -343,7 +343,7 @@ async function testarAvisos(cartao) {
 
 /** Cada tipo de aviso pode ser desligado; os nomes são os mesmos que o servidor usa. */
 const TIPOS_DE_AVISO = [
-  ['Na hora', [['episodio', 'Episódio novo', 'Das séries que você acompanha'], ['comentario', 'Comentários', 'E respostas, nas reviews'], ['viu', 'O outro viu um filme', 'Com a nota dele e a sua'], ['discordia', 'Discórdia', 'Quando as notas ficam muito longe'], ['juntos', 'Queremos ver juntos', 'Quando entra um título na lista'],
+  ['Na hora', [['episodio', 'Episódio novo', 'Das séries que você acompanha'], ['comentario', 'Reviews e comentários', 'O que o outro escreve, e as respostas'], ['viu', 'O outro viu um filme', 'Com a nota dele e a sua'], ['discordia', 'Discórdia', 'Quando as notas ficam muito longe'], ['juntos', 'Queremos ver juntos', 'Quando entra um título na lista'],
     ['simbolo', 'Caça ao símbolo', 'Quando o outro acha primeiro'], ['nota', 'Falta a nota', 'O que você viu no Stremio']]],
   ['No máximo 2 por dia', [
     ['estreia', 'Estreias', 'Do seu Quero ver, na véspera ou no dia'], ['streaming', 'Chegou no streaming', 'Filme do Quero ver que entrou num serviço'],
