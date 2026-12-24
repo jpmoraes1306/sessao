@@ -1,6 +1,6 @@
 // Avisos de novidade do Sessão. A rotina roda a cada 30 minutos: cada regra põe avisos na fila (avisos_fila), e o envio
 // tira no máximo 2 por dia para cada pessoa, entre 9h e 23h, o mais importante primeiro. A chave única impede repetição.
-// Avisos diretos (episódio, comentário, símbolo, nota) não passam por aqui nem contam no limite.
+// Avisos diretos (episódio, comentário, símbolo, nota e tudo de nahora.ts) não passam por aqui nem contam no limite.
 // deno-lint-ignore-file no-explicit-any
 import type { Aviso } from "../_comum/push.ts";
 
@@ -8,7 +8,8 @@ type Obj = Record<string, any>;
 type Enviar = (userId: string, aviso: Aviso) => Promise<number>;
 type Item = { user_id: string; tipo: string; chave: string; titulo: string; corpo: string; url: string; prioridade: number; vale_ate: string };
 
-const HORA = 36e5, DIA = 24 * HORA;
+export const HORA = 36e5;
+const DIA = 24 * HORA;
 const POR_DIA = 2;
 const INTERVALO = HORA; // entre dois avisos da fila para a mesma pessoa
 const LOTE_STREAMING = 25; // filmes conferidos por rodada: as listas inteiras dão a volta em menos de um dia
@@ -18,7 +19,7 @@ const SERVICOS: [string, number[]][] = [
 ];
 const MESES = ["janeiro", "fevereiro", "março", "abril", "maio", "junho", "julho", "agosto", "setembro", "outubro", "novembro", "dezembro"];
 
-const iso = (ms: number) => new Date(ms).toISOString();
+export const iso = (ms: number) => new Date(ms).toISOString();
 const diaDe = (ms: number) => new Date(ms).toLocaleDateString("sv-SE", { timeZone: "America/Sao_Paulo" });
 const horaDe = (ms: number) => Number(new Intl.DateTimeFormat("en-GB", { timeZone: "America/Sao_Paulo", hour: "2-digit", hourCycle: "h23" }).format(new Date(ms)));
 const semana = (dia: string) => new Date(`${dia}T12:00:00Z`).getUTCDay(); // 0 = domingo
@@ -30,9 +31,9 @@ function mesesAntes(dia: string, n: number) {
   return x.getUTCDate() === d ? x.toISOString().slice(0, 10) : "";
 }
 const fimDoDia = (dia: string) => iso(Date.parse(`${dia}T23:59:59-03:00`));
-const num = (n: any) => String(Math.round(Number(n) * 10) / 10).replace(".", ",");
+export const num = (n: any) => String(Math.round(Number(n) * 10) / 10).replace(".", ",");
 const curta = (dia: string) => `${dia.slice(8, 10)}/${dia.slice(5, 7)}`;
-const juntar = (l: string[]) => (l.length < 2 ? l.join("") : `${l.slice(0, -1).join(", ")} e ${l[l.length - 1]}`);
+export const juntar = (l: string[]) => (l.length < 2 ? l.join("") : `${l.slice(0, -1).join(", ")} e ${l[l.length - 1]}`);
 const minutos = (n: number) => (n >= 60 ? `${Math.floor(n / 60)}h${n % 60 ? String(n % 60).padStart(2, "0") : ""}` : `${n} min`);
 
 const epoca = (ano: number) => ano >= 2020 ? "Ainda está fresco na memória do mundo." : ano >= 2010 ? "O streaming já rondava as salas quando apareceu."
@@ -160,44 +161,7 @@ export async function ideias(banco: any, enviar: Enviar) {
     }
   });
 
-  // 3 e 7. o outro viu (e discórdia). Espera 15 minutos: a pessoa pode estar ajustando a nota
-  await regra("viu", async () => {
-    const pares = new Set<string>();
-    for (const a of avaliacoes) {
-      if (a.nota == null || a.tipo !== "filme" || Date.parse(a.atualizado_em) < Math.max(desde, agora - DIA) || Date.parse(a.atualizado_em) > agora - 15 * 6e4) continue;
-      const o = outroDe(a.user_id);
-      const dele = o && av.get(`${o.id}:filme:${a.tmdb_id}`);
-      if (dele?.nota == null || Math.abs(a.nota - dele.nota) < 5) continue;
-      pares.add(`${a.user_id}:${a.tmdb_id}`);
-      if (pares.size > 3) break; // import grande: não vira enxurrada
-      const titulo = await nomeDe("filme", a.tmdb_id);
-      for (const [p, meu, outra] of [[outroDe(a.user_id), dele.nota, a.nota], [perfis.find((x: Obj) => x.id === a.user_id), a.nota, dele.nota]]) {
-        por(p.id, "discordia", `discordia:${a.tmdb_id}`, titulo, `Vocês discordaram feio: você deu ${num(meu)}, ${outroDe(p.id).nome} deu ${num(outra)}. Alguém precisa se explicar.`, `#/filme/${a.tmdb_id}`, 3, iso(agora + 2 * DIA));
-      }
-    }
-    const linhas = await ok(banco.from("diario").select("id, user_id, tmdb_id, nota, revisto, origem, criado_em").eq("tipo", "filme").neq("origem", "letterboxd")
-      .gte("criado_em", iso(Math.max(desde, agora - 30 * HORA))).lte("criado_em", iso(agora - 15 * 6e4)).order("id"));
-    for (const p of perfis) {
-      const o = outroDe(p.id);
-      if (!o) continue;
-      // sem nota ainda: espera até 20 horas por ela
-      const novos = linhas.filter((l: Obj) => l.user_id === o.id && !pares.has(`${o.id}:${l.tmdb_id}`) && !pares.has(`${p.id}:${l.tmdb_id}`) && (l.nota != null || Date.parse(l.criado_em) < agora - 20 * HORA));
-      for (const l of novos) {
-        const minha = av.get(`${p.id}:filme:${l.tmdb_id}`)?.nota;
-        const fez = l.nota != null ? `${o.nome} deu ${num(l.nota)}.` : `${o.nome} ${l.revisto ? "viu de novo" : "viu"}.`;
-        por(p.id, "viu", `viu:${l.id}`, await nomeDe("filme", l.tmdb_id), `${fez}${minha != null ? ` Você deu ${num(minha)}.` : listas.get(p.id)!.has(l.tmdb_id) ? " Está no seu Quero ver." : ""}`, `#/filme/${l.tmdb_id}`, 4, iso(agora + DIA));
-      }
-    }
-  });
-
-  // 4. entrou na lista dos dois
-  await regra("juntos", async () => {
-    for (const q of juntos) {
-      if (Date.parse(q.adicionado_em) < Math.max(desde, agora - 2 * DIA)) continue;
-      const o = outroDe(q.user_id);
-      if (o) por(o.id, "juntos", `juntos:${q.tipo}:${q.tmdb_id}`, await nomeDe(q.tipo, q.tmdb_id), `${outroDe(o.id).nome} pôs na lista "Queremos ver juntos".`, `#/${q.tipo}/${q.tmdb_id}`, 3, iso(agora + 2 * DIA));
-    }
-  });
+  // 3, 4 e 7 (o outro viu, lista dos dois, discórdia) saem na hora: nahora.ts
 
   // 5. véspera da terça: o que está em cartaz e interessa
   await umaVez("terca", semana(hoje) === 1 && hora >= 18, async () => {
@@ -325,8 +289,8 @@ export async function ideias(banco: any, enviar: Enviar) {
   let enviados = 0;
   const inicioDoDia = iso(Date.parse(`${hoje}T00:00:00-03:00`));
   for (const p of perfis) {
-    const hojeJa = await ok(banco.from("avisos_fila").select("enviado_em").eq("user_id", p.id).gte("prioridade", 1).gte("enviado_em", inicioDoDia));
-    const espera = await ok(banco.from("avisos_fila").select("*").eq("user_id", p.id).is("enviado_em", null).gte("vale_ate", iso(agora)).order("prioridade").order("id"));
+    const hojeJa = await ok(banco.from("avisos_fila").select("enviado_em").eq("user_id", p.id).gte("prioridade", 1).not("tipo", "in", "(viu,discordia,juntos)").gte("enviado_em", inicioDoDia));
+    const espera = await ok(banco.from("avisos_fila").select("*").eq("user_id", p.id).is("enviado_em", null).not("tipo", "in", "(viu,discordia,juntos)").gte("vale_ate", iso(agora)).order("prioridade").order("id"));
     const cabe = hojeJa.length < limite && !hojeJa.some((x: Obj) => Date.parse(x.enviado_em) > agora - INTERVALO);
     const novidade = cabe && espera.find((x: Obj) => x.prioridade > 0 && quer(p, x.tipo) && (x.prioridade < 6 || hora >= 12));
     // prioridade 0: comentário ou símbolo que chegou de madrugada; sai sempre

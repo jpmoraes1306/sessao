@@ -52,4 +52,4 @@ try { guardados = JSON.parse(localStorage.getItem(K_STREAMINGS) || 'null'); } ca
 definirStreamings(Array.isArray(guardados) ? guardados : null);
 
 /** Versão que está rodando, mostrada no Perfil. Trocar junto com VERSAO em sw.js. */
-export const VERSAO_APP = 'v39';
+export const VERSAO_APP = 'v40';

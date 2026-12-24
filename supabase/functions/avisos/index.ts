@@ -7,12 +7,14 @@
 //   achou   -> quem está logado achou o símbolo escondido da rodada: avisa o outro, se ele ainda não achou
 //   comentou-> quem está logado acabou de comentar uma review: avisa o outro (corpo: tipo e tmdb_id do título)
 //   ideias  -> a cada 30 minutos: novidades com limite por dia (regras em ideias.ts)
-// "semanal", "diario" e "ideias" só rodam com o segredo dos agendamentos (pg_cron), guardado no banco.
+//   nahora  -> a cada 5 minutos: o que o outro acabou de fazer (regras em nahora.ts)
+// "semanal", "diario", "ideias" e "nahora" só rodam com o segredo dos agendamentos (pg_cron), guardado no banco.
 // As chaves do push são geradas aqui na primeira vez e ficam na tabela config_servidor.
 import { createClient } from "jsr:@supabase/supabase-js@2";
 import * as webpush from "jsr:@negrel/webpush@0.5.0";
 import { type Aviso, enviarPara } from "../_comum/push.ts";
 import { deMadrugada, ideias } from "./ideias.ts";
+import { naHora, textoDoComentario } from "./nahora.ts";
 
 const URL_PROJETO = Deno.env.get("SUPABASE_URL")!;
 const banco = createClient(URL_PROJETO, Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!);
@@ -193,7 +195,7 @@ Deno.serve(async (req) => {
       const tmdbId = Number(corpo?.tmdb_id) || 0;
       // só vale se a pessoa comentou mesmo este título agora há pouco, e cada comentário avisa uma vez só
       const desde = new Date(Date.now() - 3 * 60e3).toISOString();
-      const { data: recentes } = await banco.from("comentarios_review").select("id, autor_id")
+      const { data: recentes } = await banco.from("comentarios_review").select("id, user_id, autor_id, texto")
         .eq("user_id", user.id).eq("tipo", tipo).eq("tmdb_id", tmdbId).gte("criado_em", desde).order("criado_em", { ascending: false }).limit(1);
       const comentario = recentes?.[0];
       if (!comentario) return json({ erro: "nenhum comentário recente" }, 400);
@@ -210,18 +212,18 @@ Deno.serve(async (req) => {
       for (const p of (perfis || []).filter((x) => x.id !== user.id)) {
         entregues += await enviar(servidor, p.id, {
           tipo: "comentario", chave: `com:${comentario.id}`, titulo: "Sessão",
-          corpo: `${nome} comentou ${comentario.autor_id === p.id ? "a sua review" : "na review"} de ${nomeDoTitulo}.`, url: `#/${tipo}/${tmdbId}`,
+          corpo: textoDoComentario(comentario, nome, p.id, nomeDoTitulo), url: `#/${tipo}/${tmdbId}`,
         });
       }
       return json({ entregues });
     }
 
-    if (acao === "semanal" || acao === "diario" || acao === "ideias") {
+    if (acao === "semanal" || acao === "diario" || acao === "ideias" || acao === "nahora") {
       const segredo = await config("segredo_cron");
       if (!segredo || req.headers.get("x-sessao-segredo") !== segredo) return json({ erro: "não autorizado" }, 401);
-      if (acao === "ideias") {
+      if (acao === "ideias" || acao === "nahora") {
         let servidor: webpush.ApplicationServer | null = null;
-        return json(await ideias(banco, async (userId, aviso) => {
+        return json(await (acao === "ideias" ? ideias : naHora)(banco, async (userId, aviso) => {
           servidor ??= await webpush.ApplicationServer.new({ contactInformation: URL_PROJETO, vapidKeys: await chavesVapid() });
           return enviar(servidor, userId, aviso);
         }));
