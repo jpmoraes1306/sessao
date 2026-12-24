@@ -233,24 +233,47 @@ export function semChaves(el) {
   };
 }
 
+const NO_SAMSUNG = /SamsungBrowser/i.test(navigator.userAgent);
+
+/** O app instalado pelo navegador da Samsung não recebe avisos: o pedido de permissão nunca responde, mesmo com tudo
+    liberado no Android (https://github.com/SamsungInternet/support/issues/123). Instalado pelo Chrome, funciona.
+    Desinstalar vem antes de entrar na conta: com os dois instalados, a volta do login pode abrir o antigo. */
+export function trocarParaChrome(cartao) {
+  if (!NO_SAMSUNG || $('.ajuda-avisos', cartao)) return NO_SAMSUNG;
+  const d = document.createElement('div');
+  d.className = 'ajuda-avisos';
+  d.innerHTML = `<p style="color:var(--fg)">O navegador da Samsung tem um defeito nos avisos de apps instalados por ele. A saída é instalar o Sessão pelo Chrome. Suas notas ficam na conta.</p>
+    <ol><li>Copie o link aqui embaixo.</li>
+    <li>Na tela de início, segure o ícone do Sessão e desinstale.</li>
+    <li>Abra o Chrome e cole o link. No menu ⋮, toque em Adicionar à tela inicial.</li>
+    <li>Abra pelo ícone novo, entre na conta e ative os avisos no Perfil.</li></ol>
+    <div class="actions"><button class="btn small on-seen" type="button">Copiar o link</button></div>`;
+  $('button', d).onclick = async (e) => {
+    e.stopPropagation();
+    const link = new URL('./', location.href).href;
+    try { await navigator.clipboard.writeText(link); toast('Link copiado'); } catch { toast(link); }
+  };
+  cartao.append(d);
+  return true;
+}
+
 /** Botão "Ativar avisos" (Início e Perfil). Se o celular não mostrar a pergunta da permissão, explica como liberar,
     e a ativação termina sozinha quando a pessoa libera e volta. Devolve true se ativou. */
 let tentativa = 0; // tocar de novo começa outra tentativa: só a última fala com a pessoa
 export async function ativarAvisos(b) {
   const minha = ++tentativa;
   const cartao = b.closest('.card');
-  const samsung = /SamsungBrowser/i.test(navigator.userAgent);
   b.disabled = true;
   const problema = await avisos.ligar(undefined, () => {
     if (minha !== tentativa || !b.isConnected) return;
     b.disabled = false;
     b.textContent = 'Tentar de novo';
-    if ($('.ajuda-avisos', cartao)) return;
+    if (trocarParaChrome(cartao) || $('.ajuda-avisos', cartao)) return;
     const d = document.createElement('div');
     d.className = 'ajuda-avisos';
     d.innerHTML = `<p style="color:var(--fg)">O celular não mostrou a pergunta para permitir avisos. Dá para liberar nos ajustes:</p>
       <ol><li>Na tela de início, segure o ícone do Sessão e toque em ⓘ (informações do app). Abra Notificações e ligue.</li>
-      ${samsung ? '<li>Faça o mesmo com o app Samsung Internet.</li><li>No Samsung Internet, abra o menu, Configurações, e procure Notificações. Deixe este site permitido.</li>' : '<li>Faça o mesmo com o navegador que instalou o Sessão.</li>'}
+      <li>Faça o mesmo com o navegador que instalou o Sessão.</li>
       <li>Volte aqui e toque em Tentar de novo.</li></ol>`;
     cartao.append(d);
   });

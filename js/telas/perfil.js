@@ -10,7 +10,7 @@ import { simboloEscondido } from '../ovo.js';
 import { chave, salvarChaves, MEUS_STREAMINGS, SERVICOS, VERSAO_APP } from '../config.js';
 import * as avisos from '../avisos.js';
 import * as trakt from '../trakt.js';
-import { ativarAvisos } from './comum.js';
+import { ativarAvisos, trocarParaChrome } from './comum.js';
 import { limpar as limparCache } from '../cache.js';
 import { $, esc, nota, notaMinha, selo, tile, poster, toast, corDe, hoje, folha } from '../ui.js';
 
@@ -315,6 +315,7 @@ async function cartaoAvisos(el) {
   if (!$('#cartao-avisos', el)) return;
   c.innerHTML = `<p>Estreias, episódios, o que o outro viu e mais. Você escolhe os tipos logo abaixo.</p>
     <p class="${e === 'ligado' ? 'ok' : ''}" style="${e === 'ligado' ? '' : 'color:var(--fg)'}">${texto} Versão ${VERSAO_APP}.</p>${botoes ? `<div class="actions">${botoes}</div>` : ''}`;
+  if (e === 'bloqueado') trocarParaChrome(c);
 }
 
 /** Mostra o teste etapa por etapa, para dar para ver onde o aviso se perde. */
