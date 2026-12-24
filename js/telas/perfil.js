@@ -142,11 +142,13 @@ function abrirGrafico(tipo, v) {
     : '<p class="note">Nada nesta barra.</p>';
   folha(titulo, `${itens.length} título${itens.length === 1 ? '' : 's'}`, corpo);
 }
-const ranking = (lista) => {
-  const max = lista[0]?.n || 1;
+/** `valor` = o que a barra mede. Tem de ser o mesmo da ordem da lista: medindo os filmes numa lista ordenada pela média,
+    a barra passava de 100% e alargava a página inteira no Android. */
+const ranking = (lista, valor = (p) => p.n) => {
+  const max = Math.max(...lista.map(valor), 1);
   return lista.map((p, i) => `<a class="rank" href="#/pessoa/${p.id}"><span class="n">${i + 1}</span>
     <span class="ph sm" data-pessoa="${p.id}" style="--a:${corDe(p.nome)[0]};--b:${corDe(p.nome)[1]}">${esc(p.nome.split(' ').map((w) => w[0]).slice(0, 2).join(''))}${fotos.get(p.id) ? `<img src="${img(fotos.get(p.id), 'w185')}" alt="" crossorigin="anonymous">` : ''}</span>
-    <div><div>${esc(p.nome)}</div><div class="lbar" style="width:${(p.n / max) * 100}%"></div></div>
+    <div><div>${esc(p.nome)}</div><div class="lbar" style="width:${(valor(p) / max) * 100}%"></div></div>
     <span class="c">${p.n} filme${p.n > 1 ? 's' : ''}${p.media != null ? `<br>média ${nota(p.media)}` : ''}</span></a>`).join('');
 };
 
@@ -168,7 +170,7 @@ function corpoPerfil(pessoa, ehMeu, d, e) {
     <div><div class="hist">${e.hist.map((n, i) => `<button data-graf="nota" data-v="${i}" aria-label="Nota ${i}: ${n}. Toque para ver quais."><i style="height:${(n / Math.max(...e.hist, 1)) * 100}%"></i></button>`).join('')}</div><div class="hist-l">${e.hist.map((_, i) => `<span>${i}</span>`).join('')}</div></div></section>` : ''}
   ${e.atores.length ? `<section><h2>Atores que ${ehMeu ? 'você mais vê' : `${esc(pessoa.nome)} mais vê`}</h2><div>${ranking(e.atores)}</div></section>` : ''}
   ${e.diretores.length ? `<section><h2>Diretores que ${ehMeu ? 'você mais vê' : `${esc(pessoa.nome)} mais vê`}</h2><div>${ranking(e.diretores)}</div></section>` : ''}
-  ${e.melhores.length ? `<section><h2>Diretores com a melhor média <small>mínimo de 3 filmes com nota</small></h2><div>${ranking(e.melhores)}</div></section>` : ''}
+  ${e.melhores.length ? `<section><h2>Diretores com a melhor média <small>mínimo de 3 filmes com nota</small></h2><div>${ranking(e.melhores, (p) => p.media)}</div></section>` : ''}
   ${e.generos.length ? `<section><h2>Gêneros</h2>${barras(e.generos, undefined, 'genero')}</section>` : ''}
   ${e.decadas.length ? `<section><h2>Décadas</h2>${barras(e.decadas.map(([dec, n]) => [`Anos ${dec}`, n, dec]), 'var(--list)', 'decada')}</section>` : ''}
   ${d.listas.length || ehMeu ? `<section><h2>Listas <small>${d.listas.length || ''}${ehMeu ? `${d.listas.length ? ' · ' : ''}<a class="link" href="#/editar/lista-nova">Nova lista</a>` : ''}</small></h2>${d.listas.length ? '' : '<p class="note">Nenhuma lista ainda. Crie uma com os títulos que quiser, com ou sem ordem.</p>'}<div class="listas">${d.listas.map((l) => `<div class="temp" data-lista="${l.id}"><button class="temp-h" data-acao="lista" data-id="${l.id}" style="grid-template-columns:1fr auto"><div><div class="t">${esc(l.nome)}</div><div class="s">${l.lista_itens?.[0]?.count ?? 0} títulos${l.ranqueada ? ' · ranking' : ''}</div></div><span class="seta">›</span></button></div>`).join('')}</div></section>` : ''}

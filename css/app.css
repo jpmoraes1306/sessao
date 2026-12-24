@@ -18,7 +18,7 @@
 *{box-sizing:border-box}
 html,body{height:100%}
 html{-webkit-text-size-adjust:100%}
-body{margin:0;background:var(--bg);color:var(--fg);font-family:var(--body);font-size:15px;line-height:1.4;-webkit-font-smoothing:antialiased;overscroll-behavior-y:none}
+body{margin:0;background:var(--bg);color:var(--fg);font-family:var(--body);font-size:15px;line-height:1.4;-webkit-font-smoothing:antialiased;overscroll-behavior-y:none;overflow-wrap:break-word}
 body::before{content:"";position:fixed;inset:0 0 auto;height:env(safe-area-inset-top,0px);z-index:10;background:var(--bg)}
 button{font:inherit;color:inherit;background:none;border:0;cursor:pointer;padding:0;-webkit-tap-highlight-color:transparent}
 a{color:inherit;-webkit-tap-highlight-color:transparent}
@@ -40,7 +40,8 @@ input,textarea,select,[contenteditable]{-webkit-user-select:text;user-select:tex
 .chip{font-size:14px;font-weight:600;color:var(--list);background:var(--raised);border-radius:999px;padding:6px 14px;white-space:nowrap;text-decoration:none}
 .chip.on{width:34px;height:34px;padding:0;display:grid;place-items:center;border-radius:50%;background:var(--list);color:var(--sobre);font-weight:700}
 
-main .wrap{padding-block:14px 110px;display:flex;flex-direction:column;gap:26px}
+/* clip: no Android, um item mais largo que a tela alargaria a página inteira, com a barra de baixo junto */
+main .wrap{overflow-x:clip;padding-block:14px 110px;display:flex;flex-direction:column;gap:26px}
 section{display:flex;flex-direction:column;gap:10px;min-width:0;scroll-margin-top:16px}
 h2{font-size:20px;font-weight:700;letter-spacing:-.01em;margin:0;display:flex;justify-content:space-between;align-items:baseline;gap:10px}
 h2 small{font-size:13px;letter-spacing:0;color:var(--muted);font-weight:400;text-align:right}
@@ -255,7 +256,7 @@ h2 small{font-size:13px;letter-spacing:0;color:var(--muted);font-weight:400;text
 .tabs svg{width:24px;height:24px;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
 
 /* ficha (filme, série, pessoa) */
-.sheet{position:fixed;inset:0;z-index:20;background:var(--bg);overflow-y:auto;overscroll-behavior:contain;-webkit-overflow-scrolling:touch;padding-bottom:calc(64px + env(safe-area-inset-bottom,0px))}
+.sheet{position:fixed;inset:0;z-index:20;background:var(--bg);overflow-x:hidden;overflow-y:auto;overscroll-behavior:contain;-webkit-overflow-scrolling:touch;padding-bottom:calc(64px + env(safe-area-inset-bottom,0px))}
 .sheet>.wrap{padding-block:0 40px;display:flex;flex-direction:column;gap:22px}
 .backdrop{height:230px;max-width:520px;margin:0 auto;background:linear-gradient(160deg,var(--a,#252930),var(--b,#0c0e11));position:relative;overflow:hidden}
 .backdrop.curto{height:140px}
