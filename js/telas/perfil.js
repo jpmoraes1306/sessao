@@ -349,7 +349,7 @@ async function testarAvisos(cartao) {
 const TIPOS_DE_AVISO = [
   ['Na hora', [['episodio', 'Episódio novo', 'Das séries que você acompanha'], ['comentario', 'Reviews e comentários', 'O que o outro escreve, e as respostas'], ['viu', 'O outro viu um filme', 'Com a nota dele e a sua'], ['discordia', 'Discórdia', 'Quando as notas ficam muito longe'], ['juntos', 'Queremos ver juntos', 'Quando entra um título na lista'],
     ['simbolo', 'Caça ao símbolo', 'Quando o outro acha primeiro'], ['nota', 'Falta a nota', 'O que você viu no Stremio']]],
-  ['No máximo 2 por dia', [
+  ['No máximo 4 por dia', [
     ['estreia', 'Estreias', 'Do seu Quero ver, na véspera ou no dia'], ['streaming', 'Chegou no streaming', 'Filme do Quero ver que entrou num serviço'],
     ['terca', 'Véspera da terça', 'O que está em cartaz e interessa a vocês'], ['sexta', 'Sexta à noite', 'Um filme que cabe na noite'], ['jogo', 'Jogo do dia', 'O outro já jogou, e falta você'],
     ['temporada', 'Temporada nova', 'Quando a série ganha data para voltar'], ['parada', 'Série parada', 'Três semanas sem ver'],

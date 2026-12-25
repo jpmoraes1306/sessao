@@ -1,5 +1,5 @@
 // Avisos de novidade do Sessão. A rotina roda a cada 30 minutos: cada regra põe avisos na fila (avisos_fila), e o envio
-// tira no máximo 2 por dia para cada pessoa, entre 9h e 23h, o mais importante primeiro. A chave única impede repetição.
+// tira no máximo 4 por dia para cada pessoa, entre 9h e 23h, o mais importante primeiro. A chave única impede repetição.
 // Avisos diretos (episódio, comentário, símbolo, nota e tudo de nahora.ts) não passam por aqui nem contam no limite.
 // deno-lint-ignore-file no-explicit-any
 import type { Aviso } from "../_comum/push.ts";
@@ -10,7 +10,8 @@ type Item = { user_id: string; tipo: string; chave: string; titulo: string; corp
 
 export const HORA = 36e5;
 const DIA = 24 * HORA;
-const POR_DIA = 2;
+const POR_DIA = 4;
+const DE_DIA = 2; // quantos podem sair antes da noite; o resto fica guardado para ela
 const INTERVALO = HORA; // entre dois avisos da fila para a mesma pessoa
 const LOTE_STREAMING = 25; // filmes conferidos por rodada: as listas inteiras dão a volta em menos de um dia
 const SERVICOS: [string, number[]][] = [
@@ -283,9 +284,9 @@ export async function ideias(banco: any, enviar: Enviar) {
   }
   await gravar();
 
-  // envio: até 2 por dia para cada pessoa, com pelo menos uma hora entre eles
-  // o segundo do dia fica para a noite (segunda e sexta, depois dos avisos daquela noite); os menos importantes, para a tarde
-  const limite = hora < ([1, 5].includes(semana(hoje)) ? 19 : 17) ? 1 : POR_DIA;
+  // envio: até 4 por dia para cada pessoa, com pelo menos uma hora entre eles
+  // dois ficam para a noite (segunda e sexta, depois dos avisos daquela noite); os menos importantes, para a tarde
+  const limite = hora < ([1, 5].includes(semana(hoje)) ? 19 : 17) ? DE_DIA : POR_DIA;
   let enviados = 0;
   const inicioDoDia = iso(Date.parse(`${hoje}T00:00:00-03:00`));
   for (const p of perfis) {
